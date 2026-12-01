@@ -21,12 +21,13 @@ Adopt the **System Planner** role (`.agentic/core/agents/system-planner.md`).
    *(If the developer explicitly requests parallel work, pass `--allow-parallel`. If `workflow.git.branch_per_spec` is `true`, `atool` automatically checks out `spec/<id>-<slug>`.)*
 
 ## Draft `specs/<spec-id>-<slug>/spec.md`
-1. Read `docs/context/project-context.md`, `docs/database/` (if enabled), `docs/roadmap/roadmap.yaml`, and `.agentic/memory/`.
+1. Read `docs/context/project-context.md`, `docs/database/` (if enabled), `docs/design/design-system.md` (if enabled), `docs/roadmap/roadmap.yaml`, and `.agentic/memory/`.
 2. Using `.agentic/core/templates/spec.md`, write `specs/<spec-id>-<slug>/spec.md` covering:
    - Specification metadata (`status: draft`) and traceability back to `project-context.md` & `roadmap.yaml`
    - Objective & strict In-Scope / Out-of-Scope boundaries
    - Detailed functional requirements & user/API/CLI behaviors
    - Data model / schema impacts (referencing `docs/database/architecture.md` if applicable)
+   - UI/UX states, responsive & accessibility requirements (referencing `docs/design/design-system.md` and `workflow.design.preferred_skill` if UI-scoped)
    - Edge cases, error handling, and security considerations
    - Concrete, objectively verifiable **Acceptance Criteria** checklist
 

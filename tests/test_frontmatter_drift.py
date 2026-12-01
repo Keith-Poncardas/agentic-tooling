@@ -16,7 +16,12 @@ runner = CliRunner()
 
 def test_approval_gates_and_upstream_drift_detection(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    assert runner.invoke(app, ["init", "drift-app", "--no-git", "--non-interactive"]).exit_code == 0
+    assert (
+        runner.invoke(
+            app, ["init", "drift-app", "--no-design", "--no-git", "--non-interactive"]
+        ).exit_code
+        == 0
+    )
     root = tmp_path / "drift-app"
     paths = ProjectPaths(root)
     monkeypatch.chdir(root)
@@ -69,7 +74,7 @@ def test_database_disabled_skips_phase_4_cleanly(tmp_path: Path, monkeypatch) ->
     monkeypatch.chdir(tmp_path)
     assert (
         runner.invoke(
-            app, ["init", "cli-tool", "--no-db", "--no-git", "--non-interactive"]
+            app, ["init", "cli-tool", "--no-db", "--no-design", "--no-git", "--non-interactive"]
         ).exit_code
         == 0
     )

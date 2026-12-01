@@ -29,8 +29,9 @@ class CanonicalAsset:
     description: str
     body: str
     metadata: dict[str, Any]
-    source_layer: str  # "core" | "custom"
+    source_layer: str  # "core" | "custom" | "generated"
     source_path: str
+    source_dir: Path | None = None
 
 
 @dataclass
@@ -86,6 +87,7 @@ def _load_skills(
             metadata=meta,
             source_layer=layer,
             source_path=skill_file.relative_to(root).as_posix(),
+            source_dir=entry if entry.is_dir() else None,
         )
 
 
@@ -137,6 +139,11 @@ def render_entrypoint_block(config: dict[str, Any], assets: AssetBundle) -> str:
     """Render the shared agent instruction block embedded into root entrypoint files."""
     project_name = config.get("project", {}).get("name", "Project")
     db_enabled = bool(config.get("workflow", {}).get("database", {}).get("enabled", True))
+    design_cfg = config.get("workflow", {}).get("design", {})
+    design_enabled = bool(design_cfg.get("enabled", True))
+    preferred_design_skill = str(design_cfg.get("preferred_skill", "") or "").strip()
+    design_framework = str(design_cfg.get("framework", "auto") or "auto").strip()
+
     skill_rows = []
     for skill in sorted(
         assets.skills.values(), key=lambda s: (int(s.metadata.get("phase", 99)), s.name)
@@ -147,6 +154,22 @@ def render_entrypoint_block(config: dict[str, Any], assets: AssetBundle) -> str:
         f"### {rule.name}\n{rule.body}"
         for rule in sorted(assets.rules.values(), key=lambda r: r.name)
     )
+
+    design_line = (
+        "- **Design System & Custom References:** `docs/design/design-system.md`, `docs/design/references/`"
+        + (f" (preferred skill: `{preferred_design_skill}`)" if preferred_design_skill else "")
+        if design_enabled
+        else "- **Design System:** Disabled (`workflow.design.enabled: false`)"
+    )
+
+    preferred_section: list[str] = []
+    if design_enabled and preferred_design_skill:
+        preferred_section = [
+            "",
+            "## Preferred Design Skill",
+            f"- **Active Design Skill:** `{preferred_design_skill}` (UI framework hint: `{design_framework}`)",
+            f"- Always load and follow `{preferred_design_skill}` alongside `docs/design/design-system.md` and `docs/design/references/` during `/agentic.design`, `/agentic.plan`, `/agentic.implement`, and `/agentic.verify` for all UI-scoped tasks.",
+        ]
 
     lines = [
         GENERATED_HEADER,
@@ -163,10 +186,12 @@ def render_entrypoint_block(config: dict[str, Any], assets: AssetBundle) -> str:
             if db_enabled
             else "- **Database Architecture:** Disabled (`workflow.database.enabled: false`)"
         ),
+        design_line,
         "- **Development Roadmap:** `docs/roadmap/roadmap.yaml` (source of truth) → `docs/roadmap/ROADMAP.md` (rendered)",
         "- **Active Specifications:** `specs/<spec-id>-<slug>/{spec,plan,tasks,verification}.md`",
         "- **Project Memory:** `.agentic/memory/{decisions,conventions,glossary,lessons-learned}.md`",
         "- **Configuration:** `.agentic/config.yaml`",
+        *preferred_section,
         "",
         "## Available Skills",
         "",
@@ -176,10 +201,11 @@ def render_entrypoint_block(config: dict[str, Any], assets: AssetBundle) -> str:
         "",
         "## Deterministic CLI Helpers (`atool`)",
         "- `atool status` / `atool check --phase <phase> --json` — Check approval gates & SHA-256 drift",
-        "- `atool approve <project-context|database|roadmap|spec> [spec-id]` — Stamp explicit approval",
+        "- `atool approve <project-context|database|design|roadmap|spec> [spec-id]` — Stamp explicit approval",
         "- `atool roadmap validate|render|next|start|block|supersede|complete` — Manage roadmap state",
         "- `atool verify <spec-id> --json` — Run configured test/lint/typecheck/build checks",
         "- `atool memory add|list` — Record/inspect durable project knowledge",
+        "- `atool skill new|import|list` — Create, import, or inspect custom/design skills",
         "- `atool sync` — Recompile `.agentic/core/` + `.agentic/custom/` into agent adapters",
         "",
         "## Core Workflow Rules",
@@ -187,6 +213,24 @@ def render_entrypoint_block(config: dict[str, Any], assets: AssetBundle) -> str:
         rules_summary,
     ]
     return "\n".join(lines).strip()
+
+
+def copy_skill_companions(source_dir: Path | None, dest_dir: Path) -> list[Path]:
+    """Copy non-SKILL.md companion files (e.g., references/, templates/) from a skill folder."""
+    if source_dir is None or not source_dir.is_dir():
+        return []
+    copied: list[Path] = []
+    for item in sorted(source_dir.rglob("*")):
+        if not item.is_file():
+            continue
+        rel = item.relative_to(source_dir)
+        if rel.as_posix() == "SKILL.md":
+            continue
+        target = dest_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(item.read_bytes())
+        copied.append(target)
+    return copied
 
 
 class BaseAdapter(ABC):

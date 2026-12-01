@@ -43,9 +43,22 @@ def init_command(
     no_db: Annotated[
         bool,
         typer.Option(
-            "--no-db", help="Disable Phase 4 database workflow for database-free projects."
+            "--no-db", help="Disable Phase 4a database workflow for database-free projects."
         ),
     ] = False,
+    no_design: Annotated[
+        bool,
+        typer.Option(
+            "--no-design", help="Disable Phase 4b UI/UX design workflow for UI-free projects."
+        ),
+    ] = False,
+    design_skill: Annotated[
+        str | None,
+        typer.Option(
+            "--design-skill",
+            help="Preferred external or custom design skill name (e.g., frontend-design, ui-ux-pro-max).",
+        ),
+    ] = None,
     branch_per_spec: Annotated[
         bool,
         typer.Option(
@@ -100,6 +113,8 @@ def init_command(
     project_name = root.name
     selected_agents = _parse_agents(agent)
     db_enabled = not no_db
+    design_enabled = not no_design
+    preferred_design_skill = (design_skill or "").strip()
     use_branch_per_spec = branch_per_spec
     detected_commands = detect_project_commands(root)
 
@@ -113,7 +128,16 @@ def init_command(
             )
             selected_agents = _parse_agents([raw_agents])
         if not no_db:
-            db_enabled = Confirm.ask("Does this project use a database (Phase 4)?", default=True)
+            db_enabled = Confirm.ask("Does this project use a database (Phase 4a)?", default=True)
+        if not no_design:
+            design_enabled = Confirm.ask(
+                "Does this project have a UI/UX layer (Phase 4b)?", default=True
+            )
+            if design_enabled and not preferred_design_skill:
+                preferred_design_skill = Prompt.ask(
+                    "Preferred design skill name (leave blank for built-in /agentic.design)",
+                    default="",
+                ).strip()
         if not branch_per_spec:
             use_branch_per_spec = Confirm.ask(
                 "Auto-create a Git branch per specification in Phase 6?",
@@ -128,6 +152,8 @@ def init_command(
             project_name=project_name,
             enabled_agents=selected_agents,
             database_enabled=db_enabled,
+            design_enabled=design_enabled,
+            preferred_design_skill=preferred_design_skill if design_enabled else "",
             branch_per_spec=use_branch_per_spec,
             commands=detected_commands,
         )
@@ -156,6 +182,8 @@ def init_command(
         "project_name": project_name,
         "enabled_agents": config["agents"]["enabled"],
         "database_enabled": config["workflow"]["database"]["enabled"],
+        "design_enabled": config["workflow"]["design"]["enabled"],
+        "preferred_design_skill": config["workflow"]["design"]["preferred_skill"],
         "detected_commands": detected_commands,
         "git": git_status,
         "core_files_installed": len(core_hashes),
@@ -166,11 +194,23 @@ def init_command(
         emit_json(payload)
         return
 
+    design_summary = (
+        f"enabled (preferred skill: {config['workflow']['design']['preferred_skill']})"
+        if config["workflow"]["design"]["enabled"]
+        and config["workflow"]["design"]["preferred_skill"]
+        else (
+            "enabled (built-in /agentic.design)"
+            if config["workflow"]["design"]["enabled"]
+            else "not-applicable"
+        )
+    )
+
     console.print(
         Panel(
             f"[bold green]Initialized agentic environment[/bold green] in [cyan]{root}[/cyan]\n"
             f"• Agents enabled: [bold]{', '.join(sync_report.adapters_synced)}[/bold]\n"
             f"• Core assets installed: [bold]{len(core_hashes)}[/bold]\n"
+            f"• Design Phase: [bold]{design_summary}[/bold]\n"
             f"• Skills compiled: [bold]{len(sync_report.skills_compiled)}[/bold] "
             f"({', '.join('/' + s for s in sync_report.skills_compiled)})\n"
             f"• Git: {git_status}\n\n"
@@ -205,6 +245,7 @@ def _scaffold_project_directories(paths: ProjectPaths) -> None:
     for d in (
         paths.context_dir,
         paths.database_dir,
+        paths.design_references_dir,
         paths.roadmap_dir,
         paths.architecture_dir,
         paths.specs_dir,
@@ -234,3 +275,8 @@ def _scaffold_project_directories(paths: ProjectPaths) -> None:
     raw_src = templates / "raw-requirements.md"
     if raw_src.is_file() and not paths.raw_requirements_file.exists():
         paths.raw_requirements_file.write_bytes(raw_src.read_bytes())
+
+    design_ref_src = starters / "design-references-readme.md"
+    design_ref_dest = paths.design_references_dir / "README.md"
+    if design_ref_src.is_file() and not design_ref_dest.exists():
+        design_ref_dest.write_bytes(design_ref_src.read_bytes())

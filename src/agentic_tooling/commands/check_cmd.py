@@ -22,7 +22,7 @@ def check_command(
         typer.Option(
             "--phase",
             "-p",
-            help="Phase gate to validate (context, grill, db, roadmap, spec, plan, implement, verify).",
+            help="Phase gate to validate (context, grill, db, design, roadmap, spec, plan, implement, verify).",
         ),
     ] = None,
     as_json: Annotated[
@@ -59,7 +59,9 @@ def check_command(
 def approve_command(
     artifact: Annotated[
         str,
-        typer.Argument(help="Artifact to approve: project-context, database, roadmap, or spec."),
+        typer.Argument(
+            help="Artifact to approve: project-context, database, design, roadmap, or spec."
+        ),
     ],
     spec_id: Annotated[
         str | None,
@@ -106,11 +108,17 @@ def status_command(
     report = check_project_state(paths, config, phase=None)
     roadmap_summary = _collect_roadmap_summary(paths)
 
+    design_cfg = config["workflow"]["design"]
+    design_enabled = bool(design_cfg["enabled"])
+    preferred_design = str(design_cfg.get("preferred_skill", "") or "")
+
     payload = {
         "project": config["project"]["name"],
         "root": paths.root.as_posix(),
         "enabled_agents": config["agents"]["enabled"],
         "database_enabled": config["workflow"]["database"]["enabled"],
+        "design_enabled": design_enabled,
+        "preferred_design_skill": preferred_design,
         "check": report.to_dict(),
         "roadmap": roadmap_summary,
     }
@@ -118,11 +126,18 @@ def status_command(
         emit_json(payload)
         raise typer.Exit(code=EXIT_OK)
 
+    design_banner = (
+        f"enabled (skill: {preferred_design})"
+        if design_enabled and preferred_design
+        else ("enabled" if design_enabled else "not-applicable")
+    )
+
     console.print(
         Panel.fit(
             f"[bold cyan]{config['project']['name']}[/bold cyan]  ({paths.root})\n"
             f"Agents: {', '.join(['generic', *config['agents']['enabled']])} | "
-            f"Database Phase: {'enabled' if config['workflow']['database']['enabled'] else 'not-applicable'}",
+            f"Database: {'enabled' if config['workflow']['database']['enabled'] else 'not-applicable'} | "
+            f"Design: {design_banner}",
             title="atool status",
         )
     )

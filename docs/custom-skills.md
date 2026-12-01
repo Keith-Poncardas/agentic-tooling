@@ -18,6 +18,24 @@ atool sync
 
 ---
 
+## Importing an External or Preferred Design Skill
+
+If you already have a favorite UI/UX design skill (such as a local `SKILL.md`, a team design-system skill folder with `references/`, or a skill cloned from GitHub), import it directly into `.agentic/custom/skills/` and register it as your project's preferred design skill in one command:
+
+```bash
+atool skill import /path/to/ui-ux-pro-max --set-design
+```
+
+This copies `SKILL.md` and any companion directories (`references/`, `templates/`) into `.agentic/custom/skills/ui-ux-pro-max/`, sets `workflow.design.preferred_skill: ui-ux-pro-max` in `.agentic/config.yaml`, and compiles the skill plus a `design-preferences` rule into every enabled AI agent adapter.
+
+Alternatively, if your preferred design skill is **already installed globally** in your AI agent (e.g., `frontend-design` in Claude Code or Antigravity), delegate to it without copying files:
+
+```bash
+atool config set workflow.design.preferred_skill frontend-design
+```
+
+---
+
 ## Overriding a Built-In Skill or Rule
 
 Never edit files directly inside `.agentic/core/`—those are managed by `atool upgrade`.

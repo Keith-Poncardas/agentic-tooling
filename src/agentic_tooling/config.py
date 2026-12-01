@@ -31,6 +31,9 @@ def default_config(
     enabled_agents: list[str] | None = None,
     database_enabled: bool = True,
     database_paradigm: str = "auto",
+    design_enabled: bool = True,
+    preferred_design_skill: str = "",
+    design_framework: str = "auto",
     branch_per_spec: bool = False,
     commands: dict[str, str] | None = None,
 ) -> dict[str, Any]:
@@ -59,6 +62,11 @@ def default_config(
             "database": {
                 "enabled": database_enabled,
                 "paradigm": database_paradigm,
+            },
+            "design": {
+                "enabled": design_enabled,
+                "preferred_skill": preferred_design_skill.strip(),
+                "framework": design_framework.strip() or "auto",
             },
             "roadmap": {
                 "allow_parallel_specs": False,
@@ -110,6 +118,15 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
     merged["workflow"]["database"]["paradigm"] = paradigm
     merged["workflow"]["database"]["enabled"] = bool(
         merged["workflow"]["database"].get("enabled", True)
+    )
+    merged["workflow"]["design"]["enabled"] = bool(
+        merged["workflow"]["design"].get("enabled", True)
+    )
+    merged["workflow"]["design"]["preferred_skill"] = str(
+        merged["workflow"]["design"].get("preferred_skill", "") or ""
+    ).strip()
+    merged["workflow"]["design"]["framework"] = (
+        str(merged["workflow"]["design"].get("framework", "auto") or "auto").strip() or "auto"
     )
     merged["workflow"]["roadmap"]["allow_parallel_specs"] = bool(
         merged["workflow"]["roadmap"].get("allow_parallel_specs", False)

@@ -7,7 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from agentic_tooling.adapters.antigravity import AntigravityAdapter
-from agentic_tooling.adapters.base import BaseAdapter, load_merged_assets
+from agentic_tooling.adapters.base import (
+    AssetBundle,
+    BaseAdapter,
+    CanonicalAsset,
+    load_merged_assets,
+)
 from agentic_tooling.adapters.claude import ClaudeAdapter
 from agentic_tooling.adapters.copilot import CopilotAdapter
 from agentic_tooling.adapters.cursor import CursorAdapter
@@ -49,6 +54,7 @@ class SyncReport:
 def sync_all_adapters(paths: ProjectPaths, config: dict[str, Any]) -> SyncReport:
     """Compile `.agentic/core/` + `.agentic/custom/` into all enabled agent adapters and prune orphans."""
     assets = load_merged_assets(paths)
+    _inject_dynamic_design_rule(assets, config)
     enabled = ["generic", *config.get("agents", {}).get("enabled", [])]
 
     report = SyncReport(
@@ -88,6 +94,42 @@ def sync_all_adapters(paths: ProjectPaths, config: dict[str, Any]) -> SyncReport
     report.owned_files = sorted(new_owned_rel)
     report.block_files = sorted(block_rel)
     return report
+
+
+def _inject_dynamic_design_rule(assets: AssetBundle, config: dict[str, Any]) -> None:
+    """Synthesize a `design-preferences` rule when `workflow.design.preferred_skill` is configured."""
+    design_cfg = config.get("workflow", {}).get("design", {})
+    if not bool(design_cfg.get("enabled", True)):
+        return
+    preferred = str(design_cfg.get("preferred_skill", "") or "").strip()
+    if not preferred or "design-preferences" in assets.rules:
+        return
+
+    framework = str(design_cfg.get("framework", "auto") or "auto").strip()
+    in_repo = preferred in assets.skills
+    source_note = (
+        f"Imported project skill (`/{preferred}` in `.agentic/custom/skills/{preferred}/`)"
+        if in_repo
+        else f"External/global agent skill (`{preferred}`)"
+    )
+    body = (
+        "# Preferred Design Skill & UI Context\n\n"
+        f"- **Preferred Design Skill:** `{preferred}` ({source_note})\n"
+        f"- **UI Framework Hint:** `{framework}`\n"
+        "- **Authoritative Design System:** `docs/design/design-system.md` (and optional `docs/design/tokens.json`)\n"
+        "- **Custom Design References:** `docs/design/references/`\n\n"
+        f"Whenever designing, planning, implementing, or verifying UI-scoped work, "
+        f"load and follow `{preferred}` alongside `docs/design/design-system.md`. "
+        "Preserve all explicit developer brand tokens and reference choices."
+    )
+    assets.rules["design-preferences"] = CanonicalAsset(
+        name="design-preferences",
+        description=f"Enforce preferred design skill ({preferred}) and docs/design/design-system.md on UI work.",
+        body=body,
+        metadata={"name": "design-preferences", "always_apply": True},
+        source_layer="generated",
+        source_path=".agentic/config.yaml",
+    )
 
 
 def _prune_empty_parents(directory: Path, stop_at: Path) -> None:

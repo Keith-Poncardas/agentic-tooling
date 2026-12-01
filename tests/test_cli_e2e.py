@@ -60,7 +60,7 @@ def test_full_six_phase_end_to_end_workflow(tmp_path: Path, monkeypatch) -> None
     assert runner.invoke(app, ["approve", "project-context"]).exit_code == EXIT_OK
     assert runner.invoke(app, ["check", "--phase", "db"]).exit_code == EXIT_OK
 
-    # Phase 4: Generate Mermaid ERD & DB Architecture -> developer approves
+    # Phase 4a: Generate Mermaid ERD & DB Architecture -> developer approves
     paths.database_erd_file.write_text(
         "---\nartifact: database-erd\nstatus: draft\nversion: 1\n---\n\n"
         "```mermaid\nerDiagram\n  INVOICE { uuid id PK }\n```\n",
@@ -71,6 +71,14 @@ def test_full_six_phase_end_to_end_workflow(tmp_path: Path, monkeypatch) -> None
         encoding="utf-8",
     )
     assert runner.invoke(app, ["approve", "database"]).exit_code == EXIT_OK
+
+    # Phase 4b: Generate UI/UX Design System -> developer approves
+    assert runner.invoke(app, ["check", "--phase", "design"]).exit_code == EXIT_OK
+    paths.design_system_file.write_text(
+        "---\nartifact: design-system\nstatus: draft\nversion: 1\n---\n\n# Invoice Hub Design System\n",
+        encoding="utf-8",
+    )
+    assert runner.invoke(app, ["approve", "design"]).exit_code == EXIT_OK
     assert runner.invoke(app, ["check", "--phase", "roadmap"]).exit_code == EXIT_OK
 
     # Phase 5: Generate roadmap.yaml, validate, render, and approve

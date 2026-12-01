@@ -10,6 +10,7 @@ from agentic_tooling.adapters.base import (
     AdapterSyncResult,
     AssetBundle,
     BaseAdapter,
+    copy_skill_companions,
 )
 from agentic_tooling.frontmatter import render_frontmatter
 from agentic_tooling.paths import ProjectPaths
@@ -38,6 +39,7 @@ class AntigravityAdapter(BaseAdapter):
             content = render_frontmatter(meta, f"{GENERATED_HEADER}\n\n{skill.body}\n")
             dest.write_text(content, encoding="utf-8")
             owned.append(dest)
+            owned.extend(copy_skill_companions(skill.source_dir, dest.parent))
 
         for rule in sorted(assets.rules.values(), key=lambda r: r.name):
             dest = base / "rules" / f"{rule.name}.md"

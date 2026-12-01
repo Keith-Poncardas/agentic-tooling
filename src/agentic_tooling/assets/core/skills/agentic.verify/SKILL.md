@@ -15,8 +15,10 @@ Adopt the **Verification Reviewer** role (`.agentic/core/agents/verification-rev
 
 ## Three-Part Verification Gate
 
-### Part 1 — Acceptance Criteria Audit
-Inspect the actual implementation and tests (do not rely on memory or assumptions). For **every** acceptance criterion in `spec.md`, verify whether it is genuinely satisfied and gather concrete evidence (file paths, line references, test names, observed behavior).
+### Part 1 — Acceptance Criteria & Design Compliance Audit
+Inspect the actual implementation and tests (do not rely on memory or assumptions):
+- For **every** acceptance criterion in `spec.md`, verify whether it is genuinely satisfied and gather concrete evidence (file paths, line references, test names, observed behavior).
+- **Design Compliance Audit (UI-scoped specs when `workflow.design.enabled` is `true`):** Verify adherence to `docs/design/design-system.md` (and any `workflow.design.preferred_skill`) across color/spacing tokens, typography, component library usage, responsive breakpoints, interaction states, and accessibility. Record findings under **Design Compliance Audit** in `verification.md` (or mark `N/A — non-UI spec`).
 
 ### Part 2 — Configured Automated Checks
 Run:

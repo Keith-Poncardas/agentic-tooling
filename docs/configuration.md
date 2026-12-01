@@ -14,8 +14,12 @@ agents:
 
 workflow:
   database:
-    enabled: true   # Set false for database-free projects
-    paradigm: auto  # auto | relational | document | hybrid
+    enabled: true            # Set false for database-free projects
+    paradigm: auto           # auto | relational | document | hybrid
+  design:
+    enabled: true            # Set false (--no-design) for UI-free projects
+    preferred_skill: ""      # Optional external or imported skill (e.g., "frontend-design")
+    framework: auto          # Optional UI hint (e.g., "tailwind", "shadcn", "mui")
   roadmap:
     allow_parallel_specs: false
   git:

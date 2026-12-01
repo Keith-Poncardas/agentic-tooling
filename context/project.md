@@ -60,7 +60,8 @@ Adapters are implemented behind an extensible registry interface so additional a
 | Phase 1 | *(CLI)* `atool init` | Scaffold canonical environment, config, memory, docs, and agent adapters | `.agentic/`, `AGENTS.md`, `docs/`, `specs/` |
 | Phase 2 | `/agentic.context` | Transform raw project notes into structured `project-context.md` | `docs/context/raw-requirements.md`, `docs/context/project-context.md` |
 | Phase 3 | `/agentic.grill` | Interactively challenge, clarify, and refine `project-context.md` until approved | `docs/context/project-context.md` (`status: approved`) |
-| Phase 4 | `/agentic.db` | Design paradigm-adaptive data architecture & Mermaid ERD (or mark `not-applicable`) | `docs/database/erd.md`, `docs/database/architecture.md` |
+| Phase 4a | `/agentic.db` | Design paradigm-adaptive data architecture & Mermaid ERD (or mark `not-applicable`) | `docs/database/erd.md`, `docs/database/architecture.md` |
+| Phase 4b | `/agentic.design` | Establish UI/UX design system, ingest `docs/design/references/` & any `preferred_skill` (or mark `not-applicable`) | `docs/design/design-system.md`, `docs/design/references/`, optional `tokens.json` |
 | Phase 5 | `/agentic.roadmap` | Analyze dependencies and generate phased roadmap & manageable specifications | `docs/roadmap/roadmap.yaml`, `docs/roadmap/ROADMAP.md` |
 | Phase 6a | `/agentic.spec` | Draft and finalize a single specification from the next roadmap item | `specs/<id>-<slug>/spec.md` |
 | Phase 6b | `/agentic.plan` | Produce technical implementation plan and granular task list for the active spec | `specs/<id>-<slug>/plan.md`, `specs/<id>-<slug>/tasks.md` |

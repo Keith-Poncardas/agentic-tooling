@@ -18,7 +18,7 @@ from agentic_tooling.paths import ProjectPaths
 _FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 
 VALID_STATUSES = {"draft", "approved", "not-applicable"}
-VALID_ARTIFACTS = {"project-context", "database", "roadmap", "spec"}
+VALID_ARTIFACTS = {"project-context", "database", "design", "roadmap", "spec"}
 
 
 class ArtifactError(ValueError):
@@ -215,6 +215,7 @@ def check_project_state(
     artifacts: dict[str, ArtifactState] = {}
 
     db_enabled = bool(config.get("workflow", {}).get("database", {}).get("enabled", True))
+    design_enabled = bool(config.get("workflow", {}).get("design", {}).get("enabled", True))
     norm_phase = phase.strip().lower() if phase else None
 
     try:
@@ -242,6 +243,19 @@ def check_project_state(
     artifacts["database"] = db_state
 
     try:
+        design_state = read_markdown_artifact(paths.design_system_file, "design")
+    except (ArtifactError, yaml.YAMLError) as exc:
+        design_state = ArtifactState(
+            name="design",
+            path=paths.design_system_file.as_posix(),
+            exists=paths.design_system_file.is_file(),
+        )
+        findings.append(CheckFinding("error", "design", "invalid_frontmatter", str(exc)))
+    if not design_enabled and not design_state.exists:
+        design_state.status = "not-applicable"
+    artifacts["design"] = design_state
+
+    try:
         roadmap_state = read_roadmap_artifact(paths.roadmap_yaml_file)
     except (ArtifactError, yaml.YAMLError) as exc:
         roadmap_state = ArtifactState(
@@ -252,7 +266,6 @@ def check_project_state(
         findings.append(CheckFinding("error", "roadmap", "invalid_yaml", str(exc)))
     artifacts["roadmap"] = roadmap_state
 
-    # Check active specs if specs/ exists
     if paths.specs_dir.is_dir():
         for spec_folder in sorted(paths.specs_dir.iterdir()):
             spec_md = spec_folder / "spec.md"
@@ -264,6 +277,9 @@ def check_project_state(
                     spec_state = ArtifactState(name=key, path=spec_md.as_posix(), exists=True)
                     findings.append(CheckFinding("error", key, "invalid_frontmatter", str(exc)))
                 artifacts[key] = spec_state
+
+    db_active = db_enabled and db_state.status != "not-applicable"
+    design_active = design_enabled and design_state.status != "not-applicable"
 
     # Prerequisite & gate evaluation per requested phase
     if norm_phase in {"context", "grill"}:
@@ -278,29 +294,45 @@ def check_project_state(
             )
     elif norm_phase == "db":
         _require_approved(ctx_state, findings, label="Project Context (Phase 3)")
-        if db_enabled and db_state.exists:
+        if db_active and db_state.exists:
             _check_upstream_hash(db_state, "project_context", ctx_state, findings)
+    elif norm_phase == "design":
+        _require_approved(ctx_state, findings, label="Project Context (Phase 3)")
+        if design_active and design_state.exists:
+            _check_upstream_hash(design_state, "project_context", ctx_state, findings)
     elif norm_phase == "roadmap":
         _require_approved(ctx_state, findings, label="Project Context (Phase 3)")
-        if db_enabled and db_state.status != "not-applicable":
-            _require_approved(db_state, findings, label="Database Architecture (Phase 4)")
+        if db_active:
+            _require_approved(db_state, findings, label="Database Architecture (Phase 4a)")
             if db_state.exists:
                 _check_upstream_hash(db_state, "project_context", ctx_state, findings)
+        if design_active:
+            _require_approved(design_state, findings, label="Design System (Phase 4b)")
+            if design_state.exists:
+                _check_upstream_hash(design_state, "project_context", ctx_state, findings)
         if roadmap_state.exists:
             _check_upstream_hash(roadmap_state, "project_context", ctx_state, findings)
-            if db_enabled and db_state.exists and db_state.status != "not-applicable":
+            if db_active and db_state.exists:
                 _check_upstream_hash(roadmap_state, "database", db_state, findings)
+            if design_active and design_state.exists:
+                _check_upstream_hash(roadmap_state, "design", design_state, findings)
     elif norm_phase in {"spec", "plan", "implement", "verify"}:
         _require_approved(ctx_state, findings, label="Project Context (Phase 3)")
-        if db_enabled and db_state.status != "not-applicable":
-            _require_approved(db_state, findings, label="Database Architecture (Phase 4)")
+        if db_active:
+            _require_approved(db_state, findings, label="Database Architecture (Phase 4a)")
+        if design_active:
+            _require_approved(design_state, findings, label="Design System (Phase 4b)")
         _require_approved(roadmap_state, findings, label="Development Roadmap (Phase 5)")
-        if db_enabled and db_state.exists and db_state.status != "not-applicable":
+        if db_active and db_state.exists:
             _check_upstream_hash(db_state, "project_context", ctx_state, findings)
+        if design_active and design_state.exists:
+            _check_upstream_hash(design_state, "project_context", ctx_state, findings)
         if roadmap_state.exists:
             _check_upstream_hash(roadmap_state, "project_context", ctx_state, findings)
-            if db_enabled and db_state.exists and db_state.status != "not-applicable":
+            if db_active and db_state.exists:
                 _check_upstream_hash(roadmap_state, "database", db_state, findings)
+            if design_active and design_state.exists:
+                _check_upstream_hash(roadmap_state, "design", design_state, findings)
     else:
         # Full project check across all existing artifacts
         if ctx_state.exists and ctx_state.status != "approved":
@@ -312,7 +344,7 @@ def check_project_state(
                     f"docs/context/project-context.md status is '{ctx_state.status or 'unset'}' (expected 'approved').",
                 )
             )
-        if db_enabled and db_state.exists and db_state.status != "not-applicable":
+        if db_active and db_state.exists:
             if db_state.status != "approved":
                 findings.append(
                     CheckFinding(
@@ -323,6 +355,17 @@ def check_project_state(
                     )
                 )
             _check_upstream_hash(db_state, "project_context", ctx_state, findings)
+        if design_active and design_state.exists:
+            if design_state.status != "approved":
+                findings.append(
+                    CheckFinding(
+                        "warn",
+                        "design",
+                        "not_approved",
+                        f"docs/design/design-system.md status is '{design_state.status or 'unset'}' (expected 'approved').",
+                    )
+                )
+            _check_upstream_hash(design_state, "project_context", ctx_state, findings)
         if roadmap_state.exists:
             if roadmap_state.status != "approved":
                 findings.append(
@@ -334,13 +377,17 @@ def check_project_state(
                     )
                 )
             _check_upstream_hash(roadmap_state, "project_context", ctx_state, findings)
-            if db_enabled and db_state.exists and db_state.status != "not-applicable":
+            if db_active and db_state.exists:
                 _check_upstream_hash(roadmap_state, "database", db_state, findings)
+            if design_active and design_state.exists:
+                _check_upstream_hash(roadmap_state, "design", design_state, findings)
         for key, state in artifacts.items():
             if key.startswith("spec:"):
                 _check_upstream_hash(state, "project_context", ctx_state, findings)
-                if db_enabled and db_state.exists and db_state.status != "not-applicable":
+                if db_active and db_state.exists:
                     _check_upstream_hash(state, "database", db_state, findings)
+                if design_active and design_state.exists:
+                    _check_upstream_hash(state, "design", design_state, findings)
 
     return CheckReport(phase=norm_phase, artifacts=artifacts, findings=findings)
 
@@ -352,7 +399,7 @@ def approve_artifact(
     spec_id: str | None = None,
     status: str = "approved",
 ) -> ApprovalResult:
-    """Stamp an artifact (`project-context`, `database`, `roadmap`, or `spec`) with approval metadata."""
+    """Stamp an artifact (`project-context`, `database`, `design`, `roadmap`, or `spec`) as approved."""
     norm_artifact = artifact.strip().lower()
     if norm_artifact not in VALID_ARTIFACTS:
         raise ArtifactError(
@@ -363,15 +410,21 @@ def approve_artifact(
 
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     db_enabled = bool(config.get("workflow", {}).get("database", {}).get("enabled", True))
+    design_enabled = bool(config.get("workflow", {}).get("design", {}).get("enabled", True))
 
     ctx_hash = (
         read_markdown_artifact(paths.project_context_file, "project-context").content_hash
         if paths.project_context_file.is_file()
         else None
     )
-    db_hash = (
-        read_markdown_artifact(paths.database_architecture_file, "database").content_hash
+    db_art = (
+        read_markdown_artifact(paths.database_architecture_file, "database")
         if paths.database_architecture_file.is_file()
+        else None
+    )
+    design_art = (
+        read_markdown_artifact(paths.design_system_file, "design")
+        if paths.design_system_file.is_file()
         else None
     )
 
@@ -431,6 +484,40 @@ def approve_artifact(
             upstream_hashes=upstream,
         )
 
+    if norm_artifact == "design":
+        if not paths.design_system_file.is_file():
+            raise ArtifactError(f"Missing {paths.design_system_file}. Run /agentic.design first.")
+        upstream = {"project_context": ctx_hash} if ctx_hash else {}
+        version, content_hash = _stamp_markdown(
+            paths.design_system_file,
+            artifact_name="design-system",
+            status=status,
+            now=now,
+            upstream_hashes=upstream,
+        )
+        return ApprovalResult(
+            artifact="design",
+            files_updated=[paths.design_system_file.relative_to(paths.root).as_posix()],
+            status=status,
+            version=version,
+            updated_at=now,
+            content_hash=content_hash,
+            upstream_hashes=upstream,
+        )
+
+    upstream = {}
+    if ctx_hash:
+        upstream["project_context"] = ctx_hash
+    if db_enabled and db_art and db_art.content_hash and db_art.status != "not-applicable":
+        upstream["database"] = db_art.content_hash
+    if (
+        design_enabled
+        and design_art
+        and design_art.content_hash
+        and design_art.status != "not-applicable"
+    ):
+        upstream["design"] = design_art.content_hash
+
     if norm_artifact == "roadmap":
         if not paths.roadmap_yaml_file.is_file():
             raise ArtifactError(f"Missing {paths.roadmap_yaml_file}. Run /agentic.roadmap first.")
@@ -439,13 +526,6 @@ def approve_artifact(
             raise ArtifactError("docs/roadmap/roadmap.yaml must be a YAML mapping.")
         meta = raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}
         version = int(meta.get("version", 0)) + 1
-        upstream = {}
-        if ctx_hash:
-            upstream["project_context"] = ctx_hash
-        if db_enabled and db_hash:
-            db_art = read_markdown_artifact(paths.database_architecture_file, "database")
-            if db_art.status != "not-applicable":
-                upstream["database"] = db_hash
         raw["metadata"] = {
             "artifact": "roadmap",
             "status": status,
@@ -477,13 +557,6 @@ def approve_artifact(
     if spec_folder is None or not (spec_folder / "spec.md").is_file():
         raise ArtifactError(f"Spec workspace or spec.md not found for '{spec_id}'.")
     spec_md = spec_folder / "spec.md"
-    upstream = {}
-    if ctx_hash:
-        upstream["project_context"] = ctx_hash
-    if db_enabled and db_hash:
-        db_art = read_markdown_artifact(paths.database_architecture_file, "database")
-        if db_art.status != "not-applicable":
-            upstream["database"] = db_hash
     version, content_hash = _stamp_markdown(
         spec_md,
         artifact_name=f"spec:{spec_id}",

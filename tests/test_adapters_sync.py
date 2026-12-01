@@ -48,7 +48,7 @@ def test_all_six_adapters_compile_valid_native_files(tmp_path: Path, monkeypatch
     # Gemini CLI — verify every generated TOML file parses cleanly with stdlib tomllib
     assert (root / "GEMINI.md").is_file()
     toml_files = list((root / ".gemini" / "commands").glob("*.toml"))
-    assert len(toml_files) == 8
+    assert len(toml_files) == 9
     for tf in toml_files:
         parsed = tomllib.loads(tf.read_text(encoding="utf-8"))
         assert parsed["description"]

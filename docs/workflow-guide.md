@@ -52,14 +52,30 @@ atool approve project-context
 
 ---
 
-## Phase 4 — Database Architecture & ERD (`/agentic.db`)
+## Phase 4a — Database Architecture & ERD (`/agentic.db`)
 
 ```text
 /agentic.db
 ```
 
 - **Database-backed projects:** Adapts to Relational, NoSQL/Document, or Hybrid paradigms and writes design-only `docs/database/erd.md` (Mermaid `erDiagram`) and `docs/database/architecture.md`. Once reviewed and approved, runs `atool approve database`.
-- **Database-free projects:** Confirm no database is needed (or run `atool config set workflow.database.enabled false`) so Phase 4 is marked `not-applicable` and Phase 5 proceeds cleanly.
+- **Database-free projects:** Confirm no database is needed (or run `atool config set workflow.database.enabled false`) so Phase 4a is marked `not-applicable` and Phase 5 proceeds cleanly.
+
+---
+
+## Phase 4b — UI/UX Design Architecture & Custom Design Skills (`/agentic.design`)
+
+```text
+/agentic.design
+```
+
+- **Custom design references:** Drop brand guidelines, color palettes, Tailwind/CSS theme snippets, screenshots/mockups, or Figma links into `docs/design/references/` before invoking `/agentic.design`.
+- **Preferred design skill (3 modes):**
+  1. Use the built-in `/agentic.design` skill out of the box.
+  2. Import a local/team skill folder into the repo: `atool skill import ./path/to/my-design-skill --set-design` (syncs across all enabled agents).
+  3. Delegate to an already-installed global agent skill: `atool config set workflow.design.preferred_skill frontend-design` (automatically compiles `design-preferences` rules into every enabled adapter).
+- **UI-free projects:** Pass `--no-design` at `atool init` or run `atool config set workflow.design.enabled false` so Phase 4b is marked `not-applicable`.
+- Once reviewed and approved, `/agentic.design` runs `atool approve design`.
 
 ---
 

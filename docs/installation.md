@@ -58,10 +58,16 @@ For scripting or CI, pass `--non-interactive` (`-y`) and explicit flags:
 atool init my-service --agent antigravity,claude,cursor --non-interactive
 ```
 
-For database-free projects (CLI tools, libraries, static sites):
+For UI apps with a preferred external/global design skill (e.g., `frontend-design` or `ui-ux-pro-max`):
 
 ```bash
-atool init my-cli --no-db --agent antigravity,claude --non-interactive
+atool init my-web-app --agent antigravity,claude --design-skill frontend-design --non-interactive
+```
+
+For database-free & UI-free projects (CLI tools, libraries, SDKs):
+
+```bash
+atool init my-cli --no-db --no-design --agent antigravity,claude --non-interactive
 ```
 
 ### Brownfield (Existing Repository)

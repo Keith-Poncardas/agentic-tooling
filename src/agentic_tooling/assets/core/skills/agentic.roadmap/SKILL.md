@@ -15,6 +15,7 @@ Adopt the **System Planner** role (`.agentic/core/agents/system-planner.md`).
 3. Automatically read:
    - `docs/context/project-context.md`
    - `docs/database/erd.md` and `docs/database/architecture.md` (unless `not-applicable`)
+   - `docs/design/design-system.md` and `docs/design/tokens.json` (unless `not-applicable`)
    - `.agentic/memory/decisions.md` and `.agentic/config.yaml`
 
 ## Dependency-Driven Sequencing

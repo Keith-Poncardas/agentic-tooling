@@ -75,6 +75,22 @@ class ProjectPaths:
         return self.database_dir / "architecture.md"
 
     @property
+    def design_dir(self) -> Path:
+        return self.docs_dir / "design"
+
+    @property
+    def design_references_dir(self) -> Path:
+        return self.design_dir / "references"
+
+    @property
+    def design_system_file(self) -> Path:
+        return self.design_dir / "design-system.md"
+
+    @property
+    def design_tokens_file(self) -> Path:
+        return self.design_dir / "tokens.json"
+
+    @property
     def roadmap_dir(self) -> Path:
         return self.docs_dir / "roadmap"
 

@@ -15,14 +15,14 @@ All inspection/check commands support `--json` for deterministic consumption by 
 ## `atool` CLI Reference
 
 ### Initialization, Sync & Upgrade
-- `atool init [dir] [--here] [--agent ...] [--no-db] [--branch-per-spec] [--no-git] [--non-interactive] [--force] [--json]`
+- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--branch-per-spec] [--no-git] [--non-interactive] [--force] [--json]`
 - `atool sync [--json]`
 - `atool upgrade [--force] [--json]`
 
 ### Status, Gates & Approvals
 - `atool status [--json]`
-- `atool check [--phase context|grill|db|roadmap|spec|plan|implement|verify] [--json]`
-- `atool approve <project-context|database|roadmap|spec> [spec-id] [--json]`
+- `atool check [--phase context|grill|db|design|roadmap|spec|plan|implement|verify] [--json]`
+- `atool approve <project-context|database|design|roadmap|spec> [spec-id] [--json]`
 
 ### Configuration
 - `atool config show [--json]`
@@ -43,6 +43,7 @@ All inspection/check commands support `--json` for deterministic consumption by 
 - `atool memory add <decisions|conventions|glossary|lessons-learned> --title "..." --body "..." [--tags "a,b"] [--json]`
 - `atool memory list [category] [--json]`
 - `atool skill new <name> [--description "..."] [--force] [--json]`
+- `atool skill import <path> [--name <name>] [--set-design] [--force] [--json]`
 - `atool skill list [--json]`
 
 ---
@@ -53,7 +54,8 @@ All inspection/check commands support `--json` for deterministic consumption by 
 |---|---|---|---|
 | `/agentic.context` | 2 | Requirements Analyst | `docs/context/raw-requirements.md`, `docs/context/project-context.md` |
 | `/agentic.grill` | 3 | Requirements Analyst | Refined & approved `docs/context/project-context.md` |
-| `/agentic.db` | 4 | Database Architect | `docs/database/erd.md`, `docs/database/architecture.md` (or `not-applicable`) |
+| `/agentic.db` | 4a | Database Architect | `docs/database/erd.md`, `docs/database/architecture.md` (or `not-applicable`) |
+| `/agentic.design` | 4b | Design Architect | `docs/design/design-system.md`, optional `tokens.json` (or `not-applicable`) |
 | `/agentic.roadmap` | 5 | System Planner | `docs/roadmap/roadmap.yaml`, `docs/roadmap/ROADMAP.md` |
 | `/agentic.spec` | 6a | System Planner | `specs/<id>-<slug>/spec.md` |
 | `/agentic.plan` | 6b | System Planner | `specs/<id>-<slug>/plan.md`, `tasks.md` |

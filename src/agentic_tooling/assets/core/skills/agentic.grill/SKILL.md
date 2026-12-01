@@ -35,6 +35,7 @@ Act as a rigorous critical analyst—do not Rubber-Stamp the document. Inspect e
    - Never modify `docs/context/raw-requirements.md`.
    - Record major architectural decisions in `.agentic/memory/decisions.md` via `atool memory add decisions --title "..." --body "..."`.
    - If the developer confirms the project uses **no database**, run `atool config set workflow.database.enabled false`.
+   - If the developer confirms the project has **no UI** (e.g., CLI, SDK, backend-only API), run `atool config set workflow.design.enabled false`. If it **does** have a UI, ask whether they have a preferred design skill (e.g., `frontend-design`, `ui-ux-pro-max`) to configure via `atool config set workflow.design.preferred_skill <name>` or custom design assets to drop into `docs/design/references/`.
 4. Re-audit the updated `docs/context/project-context.md`. If material ambiguities remain, conduct another round.
 
 ## Explicit Finalization Gate
@@ -44,4 +45,4 @@ Act as a rigorous critical analyst—do not Rubber-Stamp the document. Inspect e
   ```bash
   atool approve project-context
   ```
-- Inform the developer that Phase 4 (`/agentic.db`)—or Phase 5 (`/agentic.roadmap`) if database design is disabled—is ready next.
+- Inform the developer that Phase 4 (`/agentic.db` and/or `/agentic.design`)—or Phase 5 (`/agentic.roadmap`) if both are disabled—is ready next.
