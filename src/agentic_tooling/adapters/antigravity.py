@@ -1,4 +1,4 @@
-"""Google Antigravity adapter (`.agents/skills/*/SKILL.md` and `.agents/rules/*.md`)."""
+"""Google Antigravity adapter (`.agents/skills/*/SKILL.md`, `.agents/workflows/*.md`, `.agents/rules/*.md`)."""
 
 from __future__ import annotations
 
@@ -32,16 +32,30 @@ class AntigravityAdapter(BaseAdapter):
 
         for skill in sorted(assets.skills.values(), key=lambda s: s.name):
             safe_name = sanitize_agent_skill_name(skill.name)
-            dest = base / "skills" / safe_name / "SKILL.md"
-            dest.parent.mkdir(parents=True, exist_ok=True)
             meta = {
                 "name": safe_name,
                 "description": skill.description,
             }
             content = render_frontmatter(meta, f"{GENERATED_HEADER}\n\n{skill.body}\n")
-            dest.write_text(content, encoding="utf-8")
-            owned.append(dest)
-            owned.extend(copy_skill_companions(skill.source_dir, dest.parent))
+
+            # 1. Standard Agent Skill bundle (Antigravity App, CLI, & IDE semantic discovery)
+            skill_dest = base / "skills" / safe_name / "SKILL.md"
+            skill_dest.parent.mkdir(parents=True, exist_ok=True)
+            skill_dest.write_text(content, encoding="utf-8", newline="\n")
+            owned.append(skill_dest)
+            owned.extend(copy_skill_companions(skill.source_dir, skill_dest.parent))
+
+            # 2. IDE slash-command workflow file (Antigravity IDE `/` autocomplete dropdown)
+            workflow_dest = base / "workflows" / f"{safe_name}.md"
+            workflow_dest.parent.mkdir(parents=True, exist_ok=True)
+            workflow_meta = {
+                "description": skill.description,
+            }
+            workflow_content = render_frontmatter(
+                workflow_meta, f"{GENERATED_HEADER}\n\n{skill.body}\n"
+            )
+            workflow_dest.write_text(workflow_content, encoding="utf-8", newline="\n")
+            owned.append(workflow_dest)
 
         for rule in sorted(assets.rules.values(), key=lambda r: r.name):
             dest = base / "rules" / f"{rule.name}.md"
@@ -54,7 +68,7 @@ class AntigravityAdapter(BaseAdapter):
                 else "model_decision",
             }
             content = render_frontmatter(meta, f"{GENERATED_HEADER}\n\n{rule.body}\n")
-            dest.write_text(content, encoding="utf-8")
+            dest.write_text(content, encoding="utf-8", newline="\n")
             owned.append(dest)
 
         return AdapterSyncResult(adapter=self.key, owned_files=owned)

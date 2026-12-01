@@ -33,8 +33,13 @@ def test_all_six_adapters_compile_valid_native_files(tmp_path: Path, monkeypatch
 
     # Generic
     assert (root / "AGENTS.md").is_file()
-    # Antigravity
-    assert (root / ".agents" / "skills" / "agentic-context" / "SKILL.md").is_file()
+    # Antigravity (skills + IDE workflows + rules, all LF line endings)
+    agy_skill = root / ".agents" / "skills" / "agentic-context" / "SKILL.md"
+    agy_workflow = root / ".agents" / "workflows" / "agentic-context.md"
+    assert agy_skill.is_file()
+    assert agy_workflow.is_file()
+    assert b"\r\n" not in agy_skill.read_bytes()
+    assert b"\r\n" not in agy_workflow.read_bytes()
     assert (root / ".agents" / "rules" / "sdd-workflow.md").is_file()
     # Claude Code
     assert (root / "CLAUDE.md").is_file()

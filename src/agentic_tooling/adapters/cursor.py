@@ -37,7 +37,7 @@ class CursorAdapter(BaseAdapter):
                 "alwaysApply": bool(rule.metadata.get("always_apply", True)),
             }
             content = render_frontmatter(meta, f"{GENERATED_HEADER}\n\n{rule.body}\n")
-            dest.write_text(content, encoding="utf-8")
+            dest.write_text(content, encoding="utf-8", newline="\n")
             owned.append(dest)
 
         for skill in sorted(assets.skills.values(), key=lambda s: s.name):
@@ -46,7 +46,7 @@ class CursorAdapter(BaseAdapter):
             content = (
                 f"{GENERATED_HEADER}\n\n<!-- Description: {skill.description} -->\n\n{skill.body}\n"
             )
-            dest.write_text(content, encoding="utf-8")
+            dest.write_text(content, encoding="utf-8", newline="\n")
             owned.append(dest)
 
         return AdapterSyncResult(adapter=self.key, owned_files=owned)

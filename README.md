@@ -112,7 +112,7 @@ atool init --here --agent antigravity,claude,cursor
 | Adapter Key | Agent | Generated Files |
 |---|---|---|
 | `generic` *(always on)* | Agent-Neutral | `AGENTS.md` (managed marker block) |
-| `antigravity` | Google Antigravity | `.agents/skills/*/SKILL.md`, `.agents/rules/*.md` |
+| `antigravity` | Google Antigravity | `.agents/skills/*/SKILL.md`, `.agents/workflows/*.md`, `.agents/rules/*.md` |
 | `claude` | Claude Code | `CLAUDE.md` (managed block), `.claude/skills/*/SKILL.md` |
 | `cursor` | Cursor | `.cursor/rules/*.mdc`, `.cursor/commands/*.md` |
 | `copilot` | GitHub Copilot | `.github/copilot-instructions.md` (managed block), `.github/prompts/*.prompt.md` |

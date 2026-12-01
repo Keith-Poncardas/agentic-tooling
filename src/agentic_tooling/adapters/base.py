@@ -119,7 +119,7 @@ def upsert_managed_block(path: Path, inner_content: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
 
     if not path.is_file():
-        path.write_text(block + "\n", encoding="utf-8")
+        path.write_text(block + "\n", encoding="utf-8", newline="\n")
         return path
 
     existing = path.read_text(encoding="utf-8")
@@ -127,11 +127,11 @@ def upsert_managed_block(path: Path, inner_content: str) -> Path:
         updated = _MANAGED_BLOCK_RE.sub(lambda _m: block, existing, count=1)
         if not updated.endswith("\n"):
             updated += "\n"
-        path.write_text(updated, encoding="utf-8")
+        path.write_text(updated, encoding="utf-8", newline="\n")
     else:
         sep = "\n\n" if existing.strip() else ""
         updated = existing.rstrip() + sep + block + "\n"
-        path.write_text(updated, encoding="utf-8")
+        path.write_text(updated, encoding="utf-8", newline="\n")
     return path
 
 

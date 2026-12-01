@@ -52,7 +52,7 @@ class GeminiAdapter(BaseAdapter):
                 f"description = {desc_toml}\n"
                 f'prompt = """\n{_escape_toml_multiline_basic(prompt_body)}"""\n'
             )
-            dest.write_text(toml_text, encoding="utf-8")
+            dest.write_text(toml_text, encoding="utf-8", newline="\n")
             owned.append(dest)
 
         return AdapterSyncResult(adapter=self.key, owned_files=owned, block_files=[gemini_md])

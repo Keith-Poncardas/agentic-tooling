@@ -47,7 +47,7 @@ class ClaudeAdapter(BaseAdapter):
             if skill.metadata.get("argument_hint"):
                 meta["argument-hint"] = str(skill.metadata["argument_hint"])
             content = render_frontmatter(meta, f"{GENERATED_HEADER}\n\n{skill.body}\n")
-            dest.write_text(content, encoding="utf-8")
+            dest.write_text(content, encoding="utf-8", newline="\n")
             owned.append(dest)
             owned.extend(copy_skill_companions(skill.source_dir, dest.parent))
 
