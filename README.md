@@ -43,7 +43,7 @@ flowchart LR
 ### Using `uv` (recommended)
 
 ```bash
-uv tool install git+https://github.com/<your-org>/agentic-tooling.git
+uv tool install git+https://github.com/Keith-Poncardas/agentic-tooling.git
 # Or from a local checkout:
 uv tool install .
 ```
