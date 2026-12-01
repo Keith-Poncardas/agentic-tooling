@@ -1,5 +1,5 @@
 ---
-name: agentic.plan
+name: agentic-plan
 description: Phase 6b — Create the technical implementation plan (plan.md) and ordered task checklist (tasks.md) for an approved specification.
 argument_hint: "[spec-id]"
 phase: 6
@@ -27,4 +27,4 @@ Adopt the **System Planner** role (`.agentic/core/agents/system-planner.md`).
 
 ## Review Gate
 - Present the plan and task breakdown to the developer for review/adjustments.
-- Do not begin writing application code until the developer approves or invokes `/agentic.implement <spec-id>`.
+- Do not begin writing application code until the developer approves or invokes `/agentic-implement <spec-id>`.

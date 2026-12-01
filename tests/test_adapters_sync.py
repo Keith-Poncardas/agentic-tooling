@@ -34,17 +34,17 @@ def test_all_six_adapters_compile_valid_native_files(tmp_path: Path, monkeypatch
     # Generic
     assert (root / "AGENTS.md").is_file()
     # Antigravity
-    assert (root / ".agents" / "skills" / "agentic.context" / "SKILL.md").is_file()
+    assert (root / ".agents" / "skills" / "agentic-context" / "SKILL.md").is_file()
     assert (root / ".agents" / "rules" / "sdd-workflow.md").is_file()
     # Claude Code
     assert (root / "CLAUDE.md").is_file()
-    assert (root / ".claude" / "skills" / "agentic.grill" / "SKILL.md").is_file()
+    assert (root / ".claude" / "skills" / "agentic-grill" / "SKILL.md").is_file()
     # Cursor
     assert (root / ".cursor" / "rules" / "sdd-workflow.mdc").is_file()
-    assert (root / ".cursor" / "commands" / "agentic.roadmap.md").is_file()
+    assert (root / ".cursor" / "commands" / "agentic-roadmap.md").is_file()
     # GitHub Copilot
     assert (root / ".github" / "copilot-instructions.md").is_file()
-    assert (root / ".github" / "prompts" / "agentic.verify.prompt.md").is_file()
+    assert (root / ".github" / "prompts" / "agentic-verify.prompt.md").is_file()
     # Gemini CLI — verify every generated TOML file parses cleanly with stdlib tomllib
     assert (root / "GEMINI.md").is_file()
     toml_files = list((root / ".gemini" / "commands").glob("*.toml"))
@@ -95,20 +95,20 @@ def test_custom_skill_override_and_orphan_pruning(tmp_path: Path, monkeypatch) -
     paths = ProjectPaths(root)
     monkeypatch.chdir(root)
 
-    # Override built-in agentic.grill under .agentic/custom/
-    override_file = paths.custom_dir / "skills" / "agentic.grill" / "SKILL.md"
+    # Override built-in agentic-grill under .agentic/custom/
+    override_file = paths.custom_dir / "skills" / "agentic-grill" / "SKILL.md"
     override_file.parent.mkdir(parents=True, exist_ok=True)
     override_file.write_text(
-        "---\nname: agentic.grill\ndescription: Custom strict grill\n---\n\nCUSTOM_GRILL_BODY\n",
+        "---\nname: agentic-grill\ndescription: Custom strict grill\n---\n\nCUSTOM_GRILL_BODY\n",
         encoding="utf-8",
     )
 
     sync_res = runner.invoke(app, ["sync", "--json"])
     assert sync_res.exit_code == 0, sync_res.output
     payload = json.loads(sync_res.output)
-    assert "agentic.grill" in payload["custom_overrides"]
+    assert "agentic-grill" in payload["custom_overrides"]
 
-    agy_grill = (root / ".agents" / "skills" / "agentic.grill" / "SKILL.md").read_text(
+    agy_grill = (root / ".agents" / "skills" / "agentic-grill" / "SKILL.md").read_text(
         encoding="utf-8"
     )
     assert "CUSTOM_GRILL_BODY" in agy_grill
@@ -116,6 +116,44 @@ def test_custom_skill_override_and_orphan_pruning(tmp_path: Path, monkeypatch) -
     # Disable gemini adapter -> .gemini/commands/*.toml should be pruned automatically
     cfg_res = runner.invoke(app, ["config", "set", "agents.enabled", "antigravity", "--json"])
     assert cfg_res.exit_code == 0, cfg_res.output
-    assert not (root / ".gemini" / "commands" / "agentic.context.toml").exists()
+    assert not (root / ".gemini" / "commands" / "agentic-context.toml").exists()
     # Shared block file GEMINI.md is never deleted by pruning
     assert (root / "GEMINI.md").is_file()
+
+
+def test_antigravity_and_claude_sanitize_dotted_custom_skill_names(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert (
+        runner.invoke(
+            app,
+            [
+                "init",
+                "kebab-proj",
+                "--agent",
+                "antigravity,claude",
+                "--no-git",
+                "--non-interactive",
+            ],
+        ).exit_code
+        == 0
+    )
+    root = tmp_path / "kebab-proj"
+    monkeypatch.chdir(root)
+
+    long_desc = (
+        "A very long single-line description that exceeds eighty characters to verify "
+        "frontmatter does not wrap onto multiple lines for strict IDE skill loaders."
+    )
+    res = runner.invoke(app, ["skill", "new", "team.deploy_prod", "--description", long_desc])
+    assert res.exit_code == 0, res.output
+
+    agy_skill = root / ".agents" / "skills" / "team-deploy-prod" / "SKILL.md"
+    claude_skill = root / ".claude" / "skills" / "team-deploy-prod" / "SKILL.md"
+    assert agy_skill.is_file()
+    assert claude_skill.is_file()
+
+    agy_text = agy_skill.read_text(encoding="utf-8")
+    assert "name: team-deploy-prod\n" in agy_text
+    assert f"description: {long_desc}\n" in agy_text

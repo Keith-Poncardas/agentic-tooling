@@ -1,5 +1,5 @@
 ---
-name: agentic.verify
+name: agentic-verify
 description: Phase 6d — Audit acceptance criteria with evidence, run configured checks (atool verify), and stamp IMPLEMENTED after developer confirmation.
 argument_hint: "[spec-id]"
 phase: 6
@@ -42,4 +42,4 @@ atool roadmap complete <spec-id>
 ```
 This validates `verification.md`, stamps `<spec-id>` as `IMPLEMENTED`, automatically rolls up the parent phase status if complete, and re-renders `docs/roadmap/ROADMAP.md`.
 
-Do **not** automatically start the next specification—report the updated roadmap progress and let the developer invoke `/agentic.spec` when ready.
+Do **not** automatically start the next specification—report the updated roadmap progress and let the developer invoke `/agentic-spec` when ready.

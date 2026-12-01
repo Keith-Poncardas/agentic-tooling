@@ -1,5 +1,5 @@
 ---
-name: agentic.roadmap
+name: agentic-roadmap
 description: Phase 5 — Analyze project context and database design to generate a dependency-ordered roadmap (roadmap.yaml + ROADMAP.md).
 argument_hint: "[optional re-plan note]"
 phase: 5
@@ -51,4 +51,4 @@ Keep every specification **small, cohesive, and independently verifiable**—nev
   atool approve roadmap
   atool roadmap render
   ```
-- Remind the developer to begin Phase 6 one specification at a time with `/agentic.spec`. Never start implementing automatically.
+- Remind the developer to begin Phase 6 one specification at a time with `/agentic-spec`. Never start implementing automatically.

@@ -43,8 +43,8 @@ def test_greenfield_init_creates_complete_structure(tmp_path: Path, monkeypatch)
     assert paths.agents_md_file.is_file()
     assert (paths.memory_dir / "decisions.md").is_file()
     assert (paths.tools_dir / "mcp-template.json").is_file()
-    assert (root / ".agents" / "skills" / "agentic.context" / "SKILL.md").is_file()
-    assert (root / ".claude" / "skills" / "agentic.verify" / "SKILL.md").is_file()
+    assert (root / ".agents" / "skills" / "agentic-context" / "SKILL.md").is_file()
+    assert (root / ".claude" / "skills" / "agentic-verify" / "SKILL.md").is_file()
     assert (root / "CLAUDE.md").is_file()
 
     manifest = load_manifest(paths)
@@ -127,3 +127,48 @@ def test_safe_upgrade_preserves_local_core_edits_and_user_files(
     force_res = runner.invoke(app, ["upgrade", "--force", "--json"])
     assert force_res.exit_code == 0, force_res.output
     assert "Spec-Driven Development" in core_rule.read_text(encoding="utf-8")
+
+
+def test_upgrade_removes_obsolete_unmodified_core_files_and_prunes_old_adapters(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from agentic_tooling.manifest import save_manifest, sha256_file
+
+    monkeypatch.chdir(tmp_path)
+    assert (
+        runner.invoke(
+            app, ["init", "legacy-proj", "--agent", "antigravity", "--no-git", "--non-interactive"]
+        ).exit_code
+        == 0
+    )
+    root = tmp_path / "legacy-proj"
+    paths = ProjectPaths(root)
+    monkeypatch.chdir(root)
+
+    # Simulate an older install that had a dotted core skill `agentic.context` tracked in manifest
+    old_core_rel = "skills/agentic.context/SKILL.md"
+    old_core_file = paths.core_dir / old_core_rel
+    old_core_file.parent.mkdir(parents=True, exist_ok=True)
+    old_core_file.write_text(
+        "---\nname: agentic.context\ndescription: Legacy\n---\n\nOld\n", encoding="utf-8"
+    )
+
+    old_adapter_rel = ".agents/skills/agentic.context/SKILL.md"
+    old_adapter_file = root / old_adapter_rel
+    old_adapter_file.parent.mkdir(parents=True, exist_ok=True)
+    old_adapter_file.write_text("legacy adapter\n", encoding="utf-8")
+
+    manifest = load_manifest(paths)
+    manifest["core_files"][old_core_rel] = sha256_file(old_core_file)
+    manifest["adapter_files"].append(old_adapter_rel)
+    save_manifest(paths, manifest)
+
+    up_res = runner.invoke(app, ["upgrade", "--json"])
+    assert up_res.exit_code == 0, up_res.output
+    payload = json.loads(up_res.output)
+
+    assert old_core_rel in payload["upgrade"]["removed"]
+    assert not old_core_file.exists()
+    assert not old_core_file.parent.exists()
+    assert not old_adapter_file.exists()
+    assert (root / ".agents" / "skills" / "agentic-context" / "SKILL.md").is_file()

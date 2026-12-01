@@ -11,6 +11,7 @@ from agentic_tooling.adapters.base import (
     AssetBundle,
     BaseAdapter,
     copy_skill_companions,
+    sanitize_agent_skill_name,
 )
 from agentic_tooling.frontmatter import render_frontmatter
 from agentic_tooling.paths import ProjectPaths
@@ -30,10 +31,11 @@ class AntigravityAdapter(BaseAdapter):
         base = paths.root / ".agents"
 
         for skill in sorted(assets.skills.values(), key=lambda s: s.name):
-            dest = base / "skills" / skill.name / "SKILL.md"
+            safe_name = sanitize_agent_skill_name(skill.name)
+            dest = base / "skills" / safe_name / "SKILL.md"
             dest.parent.mkdir(parents=True, exist_ok=True)
             meta = {
-                "name": skill.name,
+                "name": safe_name,
                 "description": skill.description,
             }
             content = render_frontmatter(meta, f"{GENERATED_HEADER}\n\n{skill.body}\n")

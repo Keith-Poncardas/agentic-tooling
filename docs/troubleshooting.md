@@ -1,12 +1,24 @@
 # Troubleshooting Guide
 
+## `atool` Is Not Recognized in PowerShell / IDE Terminal
+
+**Cause:** If you installed manually with `uv tool install`, `%USERPROFILE%\.local\bin` may not yet be loaded in an already-open IDE terminal session.
+
+**Fix:** Run the plug-and-play Windows installer once—it updates your current terminal, Windows User `PATH`, and PowerShell `$PROFILE` automatically:
+```powershell
+irm https://raw.githubusercontent.com/Keith-Poncardas/agentic-tooling/main/install.ps1 | iex
+```
+Or run without installing globally via `uvx --from git+https://github.com/Keith-Poncardas/agentic-tooling.git atool <command>`.
+
+---
+
 ## `atool check` Exits with Code `2` (`upstream_drift`)
 
 **Cause:** An upstream document (such as `docs/context/project-context.md`) was modified after a downstream artifact (`docs/database/architecture.md` or `docs/roadmap/roadmap.yaml`) was approved.
 
 **Fix:**
 1. Inspect the exact drift details with `atool check --json`.
-2. Review whether the downstream artifact needs updates (re-run `/agentic.db` or `/agentic.roadmap` if impacted).
+2. Review whether the downstream artifact needs updates (re-run `/agentic-db` or `/agentic-roadmap` if impacted).
 3. Re-approve the reconciled downstream artifact (`atool approve database` / `atool approve roadmap`) to record the new upstream SHA-256 hash.
 
 ---
@@ -25,7 +37,7 @@
 
 **Cause:** Phase 6 prevents stamping `IMPLEMENTED` unless `specs/<id>-<slug>/verification.md` exists, contains at least one checked `- [x]` criterion, and has zero remaining unchecked `- [ ]` criteria.
 
-**Fix:** Run `/agentic.verify <spec-id>` (or `atool verify <spec-id>`) and ensure every acceptance criterion is verified and checked off in `verification.md`.
+**Fix:** Run `/agentic-verify <spec-id>` (or `atool verify <spec-id>`) and ensure every acceptance criterion is verified and checked off in `verification.md`.
 
 ---
 

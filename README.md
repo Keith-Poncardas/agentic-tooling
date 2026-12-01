@@ -6,13 +6,13 @@
 
 ```mermaid
 flowchart LR
-    P1["1. atool init / sync"] --> P2["2. /agentic.context"]
-    P2 --> P3["3. /agentic.grill + approve"]
-    P3 --> P4A["4a. /agentic.db (or skip)"]
-    P3 --> P4B["4b. /agentic.design (or skip)"]
-    P4A --> P5["5. /agentic.roadmap"]
+    P1["1. atool init / sync"] --> P2["2. /agentic-context"]
+    P2 --> P3["3. /agentic-grill + approve"]
+    P3 --> P4A["4a. /agentic-db (or skip)"]
+    P3 --> P4B["4b. /agentic-design (or skip)"]
+    P4A --> P5["5. /agentic-roadmap"]
     P4B --> P5
-    P5 --> P6["6. /agentic.spec -> plan -> implement -> verify"]
+    P5 --> P6["6. /agentic-spec -> plan -> implement -> verify"]
     P6 -->|"atool roadmap complete"| P5
 ```
 
@@ -25,7 +25,7 @@ flowchart LR
 - **Brownfield-Safe Root Files & Upgrades:** Shared root files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`) use `<!-- ATOOL:BEGIN --> ... <!-- ATOOL:END -->` marker blocks, while `atool upgrade` tracks `.agentic/core/` via SHA-256 hashes in `.agentic/manifest.json` so your customizations are never silently overwritten.
 - **Deterministic Gates & Drift Detection:** Standardized YAML frontmatter (`status`, `version`, `upstream_hashes`) + `atool check --json` catch unapproved prerequisites and stale downstream artifacts immediately.
 - **Living Development Roadmap:** Machine-readable `docs/roadmap/roadmap.yaml` with DAG validation, sequential locking, automatic phase rollups, and auto-rendered `docs/roadmap/ROADMAP.md`.
-- **Pluggable UI/UX Design Skills & Custom Design Context:** Supports built-in `/agentic.design`, importing external/team design skills via `atool skill import <path> --set-design`, delegating to already-installed global agent skills (`--design-skill frontend-design`), and ingesting custom references dropped into `docs/design/references/`—or skipping cleanly with `--no-design` for UI-free apps.
+- **Pluggable UI/UX Design Skills & Custom Design Context:** Supports built-in `/agentic-design`, importing external/team design skills via `atool skill import <path> --set-design`, delegating to already-installed global agent skills (`--design-skill frontend-design`), and ingesting custom references dropped into `docs/design/references/`—or skipping cleanly with `--no-design` for UI-free apps.
 - **Git-Tracked Memory System:** Structured Markdown files under `.agentic/memory/` (`decisions.md`, `conventions.md`, `glossary.md`, `lessons-learned.md`) with `atool memory add|list`.
 
 ---
@@ -38,22 +38,31 @@ flowchart LR
 
 ---
 
-## Installation
+## Installation (Plug-and-Play)
 
-### Using `uv` (recommended)
+### Windows (PowerShell) — 1-line plug-and-play (auto-configures PATH for current & future terminals)
 
-```bash
-uv tool install git+https://github.com/<your-org>/agentic-tooling.git
-# Or from a local checkout:
-uv tool install .
+```powershell
+irm https://raw.githubusercontent.com/Keith-Poncardas/agentic-tooling/main/install.ps1 | iex
 ```
 
-### Using `pipx` or `pip`
+### macOS / Linux
 
 ```bash
-pipx install .
-# or inside a virtual environment:
-pip install -e .
+curl -LsSf https://raw.githubusercontent.com/Keith-Poncardas/agentic-tooling/main/install.sh | sh
+```
+
+### Zero-Install One-Shot Run (`uvx` — no PATH setup needed)
+
+```bash
+uvx --from git+https://github.com/Keith-Poncardas/agentic-tooling.git atool init --here --agent antigravity
+```
+
+### Manual `uv` / `pipx` / `pip`
+
+```bash
+uv tool install git+https://github.com/Keith-Poncardas/agentic-tooling.git
+# or: pipx install git+https://github.com/Keith-Poncardas/agentic-tooling.git
 ```
 
 Verify installation:
@@ -81,15 +90,15 @@ atool init --here --agent antigravity,claude,cursor
 
 | Phase | Slash Command | What Happens |
 |---|---|---|
-| **Phase 2** | `/agentic.context` | Captures raw vision (inline or file) into immutable `docs/context/raw-requirements.md` and drafts `docs/context/project-context.md`. |
-| **Phase 3** | `/agentic.grill` | Critically grills ambiguities, refines `project-context.md`, and runs `atool approve project-context` once you approve. |
-| **Phase 4a** | `/agentic.db` | Designs a paradigm-adaptive Mermaid ERD (`docs/database/erd.md`) + `docs/database/architecture.md` (or marks `not-applicable` for DB-free apps). |
-| **Phase 4b** | `/agentic.design` | Builds `docs/design/design-system.md` (+ optional `tokens.json`), ingesting `docs/design/references/` and any configured `workflow.design.preferred_skill` (or marks `not-applicable` for UI-free apps). |
-| **Phase 5** | `/agentic.roadmap` | Builds a dependency-ordered `docs/roadmap/roadmap.yaml`, validates DAG order, and renders `docs/roadmap/ROADMAP.md`. |
-| **Phase 6a** | `/agentic.spec` | Starts the next roadmap spec (`atool roadmap start`), drafts `specs/<id>-<slug>/spec.md`, and approves it. |
-| **Phase 6b** | `/agentic.plan` | Generates `plan.md` and ordered `tasks.md` for the active specification. |
-| **Phase 6c** | `/agentic.implement` | Implements `tasks.md` sequentially with tests and conventions. |
-| **Phase 6d** | `/agentic.verify` | Audits acceptance criteria into `verification.md`, runs `atool verify`, and stamps `IMPLEMENTED` via `atool roadmap complete` after your confirmation. |
+| **Phase 2** | `/agentic-context` | Captures raw vision (inline or file) into immutable `docs/context/raw-requirements.md` and drafts `docs/context/project-context.md`. |
+| **Phase 3** | `/agentic-grill` | Critically grills ambiguities, refines `project-context.md`, and runs `atool approve project-context` once you approve. |
+| **Phase 4a** | `/agentic-db` | Designs a paradigm-adaptive Mermaid ERD (`docs/database/erd.md`) + `docs/database/architecture.md` (or marks `not-applicable` for DB-free apps). |
+| **Phase 4b** | `/agentic-design` | Builds `docs/design/design-system.md` (+ optional `tokens.json`), ingesting `docs/design/references/` and any configured `workflow.design.preferred_skill` (or marks `not-applicable` for UI-free apps). |
+| **Phase 5** | `/agentic-roadmap` | Builds a dependency-ordered `docs/roadmap/roadmap.yaml`, validates DAG order, and renders `docs/roadmap/ROADMAP.md`. |
+| **Phase 6a** | `/agentic-spec` | Starts the next roadmap spec (`atool roadmap start`), drafts `specs/<id>-<slug>/spec.md`, and approves it. |
+| **Phase 6b** | `/agentic-plan` | Generates `plan.md` and ordered `tasks.md` for the active specification. |
+| **Phase 6c** | `/agentic-implement` | Implements `tasks.md` sequentially with tests and conventions. |
+| **Phase 6d** | `/agentic-verify` | Audits acceptance criteria into `verification.md`, runs `atool verify`, and stamps `IMPLEMENTED` via `atool roadmap complete` after your confirmation. |
 
 ---
 

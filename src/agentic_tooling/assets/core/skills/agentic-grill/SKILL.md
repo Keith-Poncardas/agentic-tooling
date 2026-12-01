@@ -1,5 +1,5 @@
 ---
-name: agentic.grill
+name: agentic-grill
 description: Phase 3 — Critically analyze, interactively grill, and refine docs/context/project-context.md until explicitly approved by the developer.
 argument_hint: "[optional focus area]"
 phase: 3
@@ -12,7 +12,7 @@ Adopt the **Requirements Analyst** role (`.agentic/core/agents/requirements-anal
 ## Startup Gate
 1. Run `atool check --phase grill --json`.
 2. Automatically read `docs/context/project-context.md` and `docs/context/raw-requirements.md` (the developer never needs to paste them).
-3. If `docs/context/project-context.md` does not exist, stop and instruct the developer to run `/agentic.context` first.
+3. If `docs/context/project-context.md` does not exist, stop and instruct the developer to run `/agentic-context` first.
 
 ## Critical Requirements Audit
 Act as a rigorous critical analyst—do not Rubber-Stamp the document. Inspect every section for:
@@ -45,4 +45,4 @@ Act as a rigorous critical analyst—do not Rubber-Stamp the document. Inspect e
   ```bash
   atool approve project-context
   ```
-- Inform the developer that Phase 4 (`/agentic.db` and/or `/agentic.design`)—or Phase 5 (`/agentic.roadmap`) if both are disabled—is ready next.
+- Inform the developer that Phase 4 (`/agentic-db` and/or `/agentic-design`)—or Phase 5 (`/agentic-roadmap`) if both are disabled—is ready next.

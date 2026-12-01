@@ -11,7 +11,7 @@ upstream_hashes:
 
 ## 1. Visual Direction & Preferred Design Skill
 - **Aesthetic Direction:** <!-- Core visual tone, density, and brand feel -->
-- **Preferred Design Skill:** <!-- Active workflow.design.preferred_skill or "Built-in /agentic.design" -->
+- **Preferred Design Skill:** <!-- Active workflow.design.preferred_skill or "Built-in /agentic-design" -->
 - **UI Framework / Component Library:** <!-- e.g., Tailwind CSS + shadcn/ui, Radix, MUI, custom CSS -->
 
 ## 2. Custom References Index

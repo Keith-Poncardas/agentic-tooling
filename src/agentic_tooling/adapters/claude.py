@@ -12,6 +12,7 @@ from agentic_tooling.adapters.base import (
     BaseAdapter,
     copy_skill_companions,
     render_entrypoint_block,
+    sanitize_agent_skill_name,
     upsert_managed_block,
 )
 from agentic_tooling.frontmatter import render_frontmatter
@@ -36,10 +37,11 @@ class ClaudeAdapter(BaseAdapter):
         owned: list[Path] = []
         skills_root = paths.root / ".claude" / "skills"
         for skill in sorted(assets.skills.values(), key=lambda s: s.name):
-            dest = skills_root / skill.name / "SKILL.md"
+            safe_name = sanitize_agent_skill_name(skill.name)
+            dest = skills_root / safe_name / "SKILL.md"
             dest.parent.mkdir(parents=True, exist_ok=True)
             meta: dict[str, Any] = {
-                "name": skill.name,
+                "name": safe_name,
                 "description": skill.description,
             }
             if skill.metadata.get("argument_hint"):

@@ -131,10 +131,11 @@ def test_custom_skill_new_and_list(tmp_path: Path, monkeypatch) -> None:
     )
     assert res.exit_code == 0, res.output
     assert (root / ".agentic" / "custom" / "skills" / "team.release" / "SKILL.md").is_file()
-    assert (root / ".agents" / "skills" / "team.release" / "SKILL.md").is_file()
-    assert (root / ".claude" / "skills" / "team.release" / "SKILL.md").is_file()
+    # Antigravity & Claude adapters sanitize dots -> hyphens for Agent Skills compatibility
+    assert (root / ".agents" / "skills" / "team-release" / "SKILL.md").is_file()
+    assert (root / ".claude" / "skills" / "team-release" / "SKILL.md").is_file()
 
     listed = json.loads(runner.invoke(app, ["skill", "list", "--json"]).output)
     names = {s["name"]: s["layer"] for s in listed["skills"]}
     assert names["team.release"] == "custom"
-    assert names["agentic.context"] == "core"
+    assert names["agentic-context"] == "core"

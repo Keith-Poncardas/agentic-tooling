@@ -135,7 +135,7 @@ def init_command(
             )
             if design_enabled and not preferred_design_skill:
                 preferred_design_skill = Prompt.ask(
-                    "Preferred design skill name (leave blank for built-in /agentic.design)",
+                    "Preferred design skill name (leave blank for built-in /agentic-design)",
                     default="",
                 ).strip()
         if not branch_per_spec:
@@ -199,7 +199,7 @@ def init_command(
         if config["workflow"]["design"]["enabled"]
         and config["workflow"]["design"]["preferred_skill"]
         else (
-            "enabled (built-in /agentic.design)"
+            "enabled (built-in /agentic-design)"
             if config["workflow"]["design"]["enabled"]
             else "not-applicable"
         )
@@ -214,7 +214,7 @@ def init_command(
             f"• Skills compiled: [bold]{len(sync_report.skills_compiled)}[/bold] "
             f"({', '.join('/' + s for s in sync_report.skills_compiled)})\n"
             f"• Git: {git_status}\n\n"
-            f"[bold]Next step:[/bold] Open your AI coding agent and run [cyan]/agentic.context[/cyan] "
+            f"[bold]Next step:[/bold] Open your AI coding agent and run [cyan]/agentic-context[/cyan] "
             f"with your raw project vision.",
             title="atool init",
         )

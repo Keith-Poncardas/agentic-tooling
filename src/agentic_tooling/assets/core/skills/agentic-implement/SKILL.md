@@ -1,5 +1,5 @@
 ---
-name: agentic.implement
+name: agentic-implement
 description: Phase 6c — Implement tasks.md sequentially for the active specification against plan.md, conventions, and tests.
 argument_hint: "[spec-id]"
 phase: 6
@@ -12,7 +12,7 @@ Adopt the **Implementation Engineer** role (`.agentic/core/agents/implementation
 ## Startup Gate
 1. Run `atool check --phase implement --json`. If exit code is `2`, pause and confirm with the developer before coding.
 2. Read the active specification's `spec.md`, `plan.md`, and `tasks.md`, plus `docs/design/design-system.md` & `docs/design/tokens.json` (if UI-scoped), `.agentic/config.yaml`, `.agentic/memory/conventions.md`, and `.agentic/memory/decisions.md`.
-3. If `plan.md` or `tasks.md` does not exist yet, stop and instruct the developer to run `/agentic.plan <spec-id>` first.
+3. If `plan.md` or `tasks.md` does not exist yet, stop and instruct the developer to run `/agentic-plan <spec-id>` first.
 
 ## Sequential Execution Rules
 1. Work through `specs/<spec-id>-<slug>/tasks.md` in order, keeping edits tightly scoped to the active specification.
@@ -28,5 +28,5 @@ Adopt the **Implementation Engineer** role (`.agentic/core/agents/implementation
 7. Log durable conventions or technical lessons learned using `atool memory add`.
 
 ## Completion Boundary
-- **Never** mark a specification `IMPLEMENTED` during `/agentic.implement`.
-- Once all tasks in `tasks.md` are checked off and local tests pass, summarize the changes and instruct the developer to run `/agentic.verify <spec-id>`.
+- **Never** mark a specification `IMPLEMENTED` during `/agentic-implement`.
+- Once all tasks in `tasks.md` are checked off and local tests pass, summarize the changes and instruct the developer to run `/agentic-verify <spec-id>`.

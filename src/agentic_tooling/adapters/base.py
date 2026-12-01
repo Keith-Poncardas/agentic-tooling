@@ -168,7 +168,7 @@ def render_entrypoint_block(config: dict[str, Any], assets: AssetBundle) -> str:
             "",
             "## Preferred Design Skill",
             f"- **Active Design Skill:** `{preferred_design_skill}` (UI framework hint: `{design_framework}`)",
-            f"- Always load and follow `{preferred_design_skill}` alongside `docs/design/design-system.md` and `docs/design/references/` during `/agentic.design`, `/agentic.plan`, `/agentic.implement`, and `/agentic.verify` for all UI-scoped tasks.",
+            f"- Always load and follow `{preferred_design_skill}` alongside `docs/design/design-system.md` and `docs/design/references/` during `/agentic-design`, `/agentic-plan`, `/agentic-implement`, and `/agentic-verify` for all UI-scoped tasks.",
         ]
 
     lines = [
@@ -213,6 +213,13 @@ def render_entrypoint_block(config: dict[str, Any], assets: AssetBundle) -> str:
         rules_summary,
     ]
     return "\n".join(lines).strip()
+
+
+def sanitize_agent_skill_name(name: str) -> str:
+    """Normalize a skill name to strict Agent Skills kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`)."""
+    cleaned = re.sub(r"[^a-z0-9]+", "-", name.strip().lower())
+    cleaned = re.sub(r"-{2,}", "-", cleaned).strip("-")
+    return cleaned or "skill"
 
 
 def copy_skill_companions(source_dir: Path | None, dest_dir: Path) -> list[Path]:

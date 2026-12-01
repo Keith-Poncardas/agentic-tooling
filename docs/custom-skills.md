@@ -43,7 +43,7 @@ Never edit files directly inside `.agentic/core/`—those are managed by `atool 
 Instead, create a file with the **same canonical name** inside `.agentic/custom/`:
 
 ```bash
-atool skill new agentic.grill --description "Strict team-tailored context grill"
+atool skill new agentic-grill --description "Strict team-tailored context grill"
 ```
 
 During `atool sync`, any skill, rule, agent, or prompt in `.agentic/custom/` overrides the matching asset in `.agentic/core/`. Inspect active layers anytime with:

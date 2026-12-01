@@ -11,26 +11,41 @@
 
 ---
 
-## Installing `atool`
+## Installing `atool` (Plug-and-Play)
 
-### Option 1: `uv tool install` (Recommended)
+### Option 1: One-Line Plug-and-Play Installer (Recommended)
 
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/Keith-Poncardas/agentic-tooling/main/install.ps1 | iex
+```
+Installs `uv` if missing, installs `atool` from GitHub, persists `%USERPROFILE%\.local\bin` to Windows User `PATH` and your PowerShell `$PROFILE`, and injects it into the **current terminal session immediately**—so `atool` works right away with zero manual `$env:PATH` editing and zero IDE restart.
+
+**macOS / Linux:**
 ```bash
-uv tool install /path/to/agentic-tooling
-# Or directly from a Git repository:
-uv tool install git+https://github.com/<your-org>/agentic-tooling.git
+curl -LsSf https://raw.githubusercontent.com/Keith-Poncardas/agentic-tooling/main/install.sh | sh
 ```
 
-### Option 2: `pipx`
+### Option 2: Zero-Install One-Shot (`uvx`)
 
+Run directly without installing globally or touching `PATH`:
 ```bash
-pipx install /path/to/agentic-tooling
+uvx --from git+https://github.com/Keith-Poncardas/agentic-tooling.git atool init --here --agent antigravity
 ```
 
-### Option 3: Local Editable Install (for contributors)
+### Option 3: Manual `uv tool` / `pipx`
 
 ```bash
-git clone https://github.com/<your-org>/agentic-tooling.git
+uv tool install git+https://github.com/Keith-Poncardas/agentic-tooling.git
+uv tool update-shell
+# Or with pipx:
+pipx install git+https://github.com/Keith-Poncardas/agentic-tooling.git
+```
+
+### Option 4: Local Editable Install (for contributors)
+
+```bash
+git clone https://github.com/Keith-Poncardas/agentic-tooling.git
 cd agentic-tooling
 uv sync
 uv run atool --version

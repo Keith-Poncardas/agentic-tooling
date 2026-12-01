@@ -32,7 +32,7 @@ _VALID_SKILL_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 def skill_new(
     name: Annotated[
         str,
-        typer.Argument(help="Skill name (e.g., myteam.release or agentic.design to override)."),
+        typer.Argument(help="Skill name (e.g., myteam.release or agentic-design to override)."),
     ],
     description: Annotated[
         str,

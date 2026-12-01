@@ -1,5 +1,5 @@
 ---
-name: agentic.design
+name: agentic-design
 description: Phase 4b — Establish UI/UX design system (docs/design/design-system.md + optional tokens.json), ingesting custom references and any preferred design skill.
 argument_hint: "[optional design direction note or reference path]"
 phase: 4
@@ -23,7 +23,7 @@ Adopt the **Design Architect** role (`.agentic/core/agents/design-architect.md`)
   1. Confirm with the developer if not already configured.
   2. Run `atool config set workflow.design.enabled false`.
   3. Write a concise `docs/design/design-system.md` with YAML frontmatter `status: not-applicable` explaining why UI design is skipped.
-  4. Instruct the developer to proceed to `/agentic.roadmap` (or `/agentic.db` if not done yet).
+  4. Instruct the developer to proceed to `/agentic-roadmap` (or `/agentic-db` if not done yet).
 
 ## Respecting Preferred Design Skills & Custom References
 1. **Preferred Design Skill (`workflow.design.preferred_skill`):**

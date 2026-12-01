@@ -17,6 +17,7 @@ from agentic_tooling.paths import ProjectPaths, get_bundled_assets_root
 class UpgradeReport:
     updated: list[str] = field(default_factory=list)
     added: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
     unchanged: list[str] = field(default_factory=list)
     conflicts: list[str] = field(default_factory=list)
     conflict_files: list[str] = field(default_factory=list)
@@ -25,6 +26,7 @@ class UpgradeReport:
         return {
             "updated": self.updated,
             "added": self.added,
+            "removed": self.removed,
             "unchanged": self.unchanged,
             "conflicts": self.conflicts,
             "conflict_files": self.conflict_files,
@@ -98,8 +100,11 @@ def upgrade_core_assets(
     recorded_hashes: dict[str, str] = dict(manifest.get("core_files", {}))
     report = UpgradeReport()
 
-    new_hashes: dict[str, str] = dict(recorded_hashes)
-    for rel, src in iter_bundled_core_files():
+    bundled_items = iter_bundled_core_files()
+    bundled_rels = {rel for rel, _ in bundled_items}
+
+    new_hashes: dict[str, str] = {}
+    for rel, src in bundled_items:
         dest = paths.core_dir / rel
         src_hash = sha256_file(src)
 
@@ -126,9 +131,37 @@ def upgrade_core_assets(
         else:
             conflict_path = dest.with_name(dest.name + ".new")
             conflict_path.write_bytes(src.read_bytes())
+            new_hashes[rel] = recorded or current_hash
             report.conflicts.append(rel)
             report.conflict_files.append(conflict_path.relative_to(paths.root).as_posix())
+
+    # Safely prune obsolete/renamed core files that were previously tracked in manifest.json
+    for rel in sorted(set(recorded_hashes) - bundled_rels):
+        dest = paths.core_dir / rel
+        if not dest.exists():
+            continue
+        current_hash = sha256_file(dest)
+        if force or current_hash == recorded_hashes[rel]:
+            dest.unlink()
+            _prune_empty_core_dirs(dest.parent, stop_at=paths.core_dir)
+            report.removed.append(rel)
+        else:
+            # Locally edited obsolete file: preserve on disk and flag as conflict
+            new_hashes[rel] = recorded_hashes[rel]
+            report.conflicts.append(rel)
 
     manifest["core_files"] = new_hashes
     save_manifest(paths, manifest)
     return report
+
+
+def _prune_empty_core_dirs(directory: Path, stop_at: Path) -> None:
+    current = directory
+    while current != stop_at and stop_at in current.parents:
+        try:
+            if any(current.iterdir()):
+                break
+            current.rmdir()
+        except OSError:
+            break
+        current = current.parent

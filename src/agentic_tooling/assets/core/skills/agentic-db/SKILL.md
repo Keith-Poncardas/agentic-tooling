@@ -1,5 +1,5 @@
 ---
-name: agentic.db
+name: agentic-db
 description: Phase 4 — Design a paradigm-adaptive database architecture and Mermaid ERD from approved project-context.md (or mark not-applicable).
 argument_hint: "[optional paradigm override: relational|document|hybrid]"
 phase: 4
@@ -20,7 +20,7 @@ Adopt the **Database Architect** role (`.agentic/core/agents/database-architect.
   1. Confirm with the developer if not already configured.
   2. Run `atool config set workflow.database.enabled false`.
   3. Write a concise `docs/database/architecture.md` with YAML frontmatter `status: not-applicable` explaining why no database is used.
-  4. Stop and instruct the developer to proceed directly to `/agentic.roadmap`.
+  4. Stop and instruct the developer to proceed directly to `/agentic-roadmap`.
 
 ## Paradigm-Adaptive Modeling (Design-Only)
 Determine the paradigm from `project-context.md` and `workflow.database.paradigm`:

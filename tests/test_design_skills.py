@@ -40,7 +40,7 @@ def test_init_with_design_skill_propagates_dynamic_rules_and_prunes_when_cleared
 
     root = tmp_path / "ui-studio"
     assert (root / "docs" / "design" / "references" / "README.md").is_file()
-    assert (root / ".agents" / "skills" / "agentic.design" / "SKILL.md").is_file()
+    assert (root / ".agents" / "skills" / "agentic-design" / "SKILL.md").is_file()
 
     # Dynamic design-preferences rule is compiled to rule-based adapters & root entrypoints
     agy_rule = root / ".agents" / "rules" / "design-preferences.md"

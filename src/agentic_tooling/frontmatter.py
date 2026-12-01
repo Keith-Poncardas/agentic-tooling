@@ -146,7 +146,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
 
 def render_frontmatter(metadata: dict[str, Any], body: str) -> str:
     """Serialize metadata dict + Markdown body back into a single document string."""
-    dumped = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True).strip()
+    dumped = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True, width=1000).strip()
     clean_body = body.lstrip("\r\n")
     return f"---\n{dumped}\n---\n\n{clean_body}"
 
@@ -289,7 +289,7 @@ def check_project_state(
                     "warn",
                     "project-context",
                     "missing_artifact",
-                    "docs/context/project-context.md does not exist yet. Run /agentic.context first.",
+                    "docs/context/project-context.md does not exist yet. Run /agentic-context first.",
                 )
             )
     elif norm_phase == "db":
@@ -431,7 +431,7 @@ def approve_artifact(
     if norm_artifact == "project-context":
         if not paths.project_context_file.is_file():
             raise ArtifactError(
-                f"Missing {paths.project_context_file}. Run /agentic.context first."
+                f"Missing {paths.project_context_file}. Run /agentic-context first."
             )
         version, content_hash = _stamp_markdown(
             paths.project_context_file,
@@ -453,7 +453,7 @@ def approve_artifact(
     if norm_artifact == "database":
         if not paths.database_architecture_file.is_file():
             raise ArtifactError(
-                f"Missing {paths.database_architecture_file}. Run /agentic.db first."
+                f"Missing {paths.database_architecture_file}. Run /agentic-db first."
             )
         upstream = {"project_context": ctx_hash} if ctx_hash else {}
         updated_files: list[str] = []
@@ -486,7 +486,7 @@ def approve_artifact(
 
     if norm_artifact == "design":
         if not paths.design_system_file.is_file():
-            raise ArtifactError(f"Missing {paths.design_system_file}. Run /agentic.design first.")
+            raise ArtifactError(f"Missing {paths.design_system_file}. Run /agentic-design first.")
         upstream = {"project_context": ctx_hash} if ctx_hash else {}
         version, content_hash = _stamp_markdown(
             paths.design_system_file,
@@ -520,7 +520,7 @@ def approve_artifact(
 
     if norm_artifact == "roadmap":
         if not paths.roadmap_yaml_file.is_file():
-            raise ArtifactError(f"Missing {paths.roadmap_yaml_file}. Run /agentic.roadmap first.")
+            raise ArtifactError(f"Missing {paths.roadmap_yaml_file}. Run /agentic-roadmap first.")
         raw = yaml.safe_load(paths.roadmap_yaml_file.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             raise ArtifactError("docs/roadmap/roadmap.yaml must be a YAML mapping.")

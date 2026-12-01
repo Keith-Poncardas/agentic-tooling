@@ -9,7 +9,7 @@ Instead of repeatedly wiring up the same agent rules, skills, directory layouts,
 ### Core Objectives
 
 1. **Eliminate repetitive scaffolding.** Automatically generate the canonical `.agentic/` environment, project documentation structure, templates, skills, rules, and agent-specific adapter files in one command.
-2. **Minimize manual prompting.** Provide named, repeatable slash-command skills (`/agentic.*`) that automatically locate shared project artifacts and invoke deterministic `atool` CLI helpers.
+2. **Minimize manual prompting.** Provide named, repeatable slash-command skills (`/agentic-*`) that automatically locate shared project artifacts and invoke deterministic `atool` CLI helpers.
 3. **Make the tooling universal.** Remain language-, framework-, database-, and IDE-agnostic so the same foundation works across greenfield and brownfield projects and across major AI coding agents.
 4. **Preserve developer flexibility.** Separate tool-managed core assets from user-owned customizations so developers can override built-in skills, add custom prompts/rules, and upgrade the tooling safely without losing local edits.
 5. **Automate configuration, not developer decisions.** Automate scaffolding, state validation, hash-based drift detection, and status rollups while keeping explicit human approval gates on architectural, database, roadmap, and verification decisions.
@@ -58,15 +58,15 @@ Adapters are implemented behind an extensible registry interface so additional a
 | Phase | Skill Command | Primary Responsibility | Primary Artifact(s) |
 |---|---|---|---|
 | Phase 1 | *(CLI)* `atool init` | Scaffold canonical environment, config, memory, docs, and agent adapters | `.agentic/`, `AGENTS.md`, `docs/`, `specs/` |
-| Phase 2 | `/agentic.context` | Transform raw project notes into structured `project-context.md` | `docs/context/raw-requirements.md`, `docs/context/project-context.md` |
-| Phase 3 | `/agentic.grill` | Interactively challenge, clarify, and refine `project-context.md` until approved | `docs/context/project-context.md` (`status: approved`) |
-| Phase 4a | `/agentic.db` | Design paradigm-adaptive data architecture & Mermaid ERD (or mark `not-applicable`) | `docs/database/erd.md`, `docs/database/architecture.md` |
-| Phase 4b | `/agentic.design` | Establish UI/UX design system, ingest `docs/design/references/` & any `preferred_skill` (or mark `not-applicable`) | `docs/design/design-system.md`, `docs/design/references/`, optional `tokens.json` |
-| Phase 5 | `/agentic.roadmap` | Analyze dependencies and generate phased roadmap & manageable specifications | `docs/roadmap/roadmap.yaml`, `docs/roadmap/ROADMAP.md` |
-| Phase 6a | `/agentic.spec` | Draft and finalize a single specification from the next roadmap item | `specs/<id>-<slug>/spec.md` |
-| Phase 6b | `/agentic.plan` | Produce technical implementation plan and granular task list for the active spec | `specs/<id>-<slug>/plan.md`, `specs/<id>-<slug>/tasks.md` |
-| Phase 6c | `/agentic.implement` | Implement tasks for the active specification cleanly against context, DB, and plan | Application source code & tests |
-| Phase 6d | `/agentic.verify` | Validate acceptance criteria, run configured checks, record evidence, and stamp `IMPLEMENTED` | `specs/<id>-<slug>/verification.md`, updated `roadmap.yaml` / `ROADMAP.md` |
+| Phase 2 | `/agentic-context` | Transform raw project notes into structured `project-context.md` | `docs/context/raw-requirements.md`, `docs/context/project-context.md` |
+| Phase 3 | `/agentic-grill` | Interactively challenge, clarify, and refine `project-context.md` until approved | `docs/context/project-context.md` (`status: approved`) |
+| Phase 4a | `/agentic-db` | Design paradigm-adaptive data architecture & Mermaid ERD (or mark `not-applicable`) | `docs/database/erd.md`, `docs/database/architecture.md` |
+| Phase 4b | `/agentic-design` | Establish UI/UX design system, ingest `docs/design/references/` & any `preferred_skill` (or mark `not-applicable`) | `docs/design/design-system.md`, `docs/design/references/`, optional `tokens.json` |
+| Phase 5 | `/agentic-roadmap` | Analyze dependencies and generate phased roadmap & manageable specifications | `docs/roadmap/roadmap.yaml`, `docs/roadmap/ROADMAP.md` |
+| Phase 6a | `/agentic-spec` | Draft and finalize a single specification from the next roadmap item | `specs/<id>-<slug>/spec.md` |
+| Phase 6b | `/agentic-plan` | Produce technical implementation plan and granular task list for the active spec | `specs/<id>-<slug>/plan.md`, `specs/<id>-<slug>/tasks.md` |
+| Phase 6c | `/agentic-implement` | Implement tasks for the active specification cleanly against context, DB, and plan | Application source code & tests |
+| Phase 6d | `/agentic-verify` | Validate acceptance criteria, run configured checks, record evidence, and stamp `IMPLEMENTED` | `specs/<id>-<slug>/verification.md`, updated `roadmap.yaml` / `ROADMAP.md` |
 
 ### 4. Artifact Ownership, Approval Gates & Drift Detection
 
@@ -91,7 +91,7 @@ upstream_hashes:
 
 - **Deterministic verification (`atool check`):** Computes content SHA-256 hashes (excluding frontmatter) and checks prerequisite `status` fields and `upstream_hashes`.
 - **Approval stamping (`atool approve <artifact>`):** Sets `status: approved`, bumps `version`, records `updated_at`, and updates recorded hashes.
-- **Soft-enforced gates with explicit developer confirmation:** Every downstream skill (`/agentic.db`, `/agentic.roadmap`, `/agentic.spec`, `/agentic.plan`, `/agentic.implement`, `/agentic.verify`) runs `atool check` at startup. If an upstream artifact is not yet `approved` or its hash has drifted since a downstream artifact was generated, the skill **must pause**, present the exact unapproved/stale items to the developer, and require explicit confirmation (or upstream reassessment) before proceeding.
+- **Soft-enforced gates with explicit developer confirmation:** Every downstream skill (`/agentic-db`, `/agentic-roadmap`, `/agentic-spec`, `/agentic-plan`, `/agentic-implement`, `/agentic-verify`) runs `atool check` at startup. If an upstream artifact is not yet `approved` or its hash has drifted since a downstream artifact was generated, the skill **must pause**, present the exact unapproved/stale items to the developer, and require explicit confirmation (or upstream reassessment) before proceeding.
 
 ---
 
@@ -184,7 +184,7 @@ workflow:
     branch_per_spec: false  # Opt-in: true auto-creates spec/<spec-id>-<slug> on `atool roadmap start`
     branch_prefix: "spec/"
 
-commands:                   # Used by Phase 6 `/agentic.verify` when non-empty
+commands:                   # Used by Phase 6 `/agentic-verify` when non-empty
   test: ""
   lint: ""
   typecheck: ""
@@ -200,7 +200,7 @@ commands:                   # Used by Phase 6 `/agentic.verify` when non-empty
    - `system-planner.md` (Phase 5 & Phase 6b)
    - `implementation-engineer.md` (Phase 6c)
    - `verification-reviewer.md` (Phase 6d)
-3. **Core Skills (`.agentic/core/skills/`):** The eight built-in `/agentic.*` skills covering Phases 2–6.
+3. **Core Skills (`.agentic/core/skills/`):** The eight built-in `/agentic-*` skills covering Phases 2–6.
 4. **Reusable Prompts & Templates (`.agentic/core/prompts/`, `.agentic/core/templates/`):** Structured Markdown/YAML templates with YAML frontmatter pre-wired for `atool check`.
 5. **Memory System (`.agentic/memory/`):** Git-tracked structured Markdown files (`decisions.md`, `conventions.md`, `glossary.md`, `lessons-learned.md`) managed by agents and `atool memory add|list`.
 6. **Tools & Integrations (`.agentic/tools/` + `.agentic/config.yaml`):** Declarative `mcp-template.json` reference, configurable shell command bindings (`test`, `lint`, `typecheck`, `build`), and built-in `atool` CLI helpers.
@@ -223,29 +223,29 @@ At the end of Phase 1, the developer has a ready-to-use, Git-friendly agentic wo
 
 Phase 2 captures the developer's unstructured project vision and transforms it into a structured, agent-ready Project Context while preserving the original raw input immutably.
 
-### 1. Invoke `/agentic.context`
+### 1. Invoke `/agentic-context`
 
-The developer invokes `/agentic.context` using either **inline text** or **file input**:
+The developer invokes `/agentic-context` using either **inline text** or **file input**:
 
 - **Inline input:**
   ```text
-  /agentic.context
+  /agentic-context
 
   Your raw project ideas, problems, features, tech stack, and constraints...
   ```
-- **File input:** Write raw notes directly into `docs/context/raw-requirements.md` (or pass a path such as `/agentic.context ./notes/idea.md`) and invoke `/agentic.context`.
+- **File input:** Write raw notes directly into `docs/context/raw-requirements.md` (or pass a path such as `/agentic-context ./notes/idea.md`) and invoke `/agentic-context`.
 
-Calling `/agentic.context` is mandatory to establish `docs/context/project-context.md`; raw notes must not be used directly as the finalized Project Context.
+Calling `/agentic-context` is mandatory to establish `docs/context/project-context.md`; raw notes must not be used directly as the finalized Project Context.
 
 ### 2. Preserve Immutable Raw Snapshots & Non-Destructive Re-Runs
 
 - Every invocation appends a **timestamped snapshot** (e.g., `## Raw Input — YYYY-MM-DD HH:MM`) to `docs/context/raw-requirements.md` without overwriting prior snapshots.
 - **First run:** Generates `docs/context/project-context.md` with YAML frontmatter `status: draft`, `version: 1`.
-- **Subsequent runs (when `project-context.md` already exists):** Performs a **non-destructive merge**—incorporating newly added requirements and flagging any conflicts with existing sections instead of wiping Phase 3 refinements. Sets `status: draft` and increments `version` so the additions go through `/agentic.grill` and re-approval.
+- **Subsequent runs (when `project-context.md` already exists):** Performs a **non-destructive merge**—incorporating newly added requirements and flagging any conflicts with existing sections instead of wiping Phase 3 refinements. Sets `status: draft` and increments `version` so the additions go through `/agentic-grill` and re-approval.
 
 ### 3. Raw-to-Project Context Transformation Rules
 
-`/agentic.context` must:
+`/agentic-context` must:
 
 1. **Analyze the entire raw input** to capture purpose, business goals, user personas, problems, workflows, features, non-functional requirements, and constraints.
 2. **Organize into standardized sections** (Overview, Problem Statement, Target Users, Core Features & Business Rules, Technical Stack & Constraints, Integrations, Non-Functional Requirements, Open Questions / Ambiguities).
@@ -265,17 +265,17 @@ Calling `/agentic.context` is mandatory to establish `docs/context/project-conte
 
 Phase 3 eliminates hidden ambiguities before architecture and planning begin by critically challenging `docs/context/project-context.md` through interactive refinement.
 
-### 1. Invoke `/agentic.grill`
+### 1. Invoke `/agentic-grill`
 
 ```text
-/agentic.grill
+/agentic-grill
 ```
 
 The skill automatically runs `atool check` and reads `docs/context/project-context.md` (and `docs/context/raw-requirements.md` for intent verification). The developer does not need to specify file paths or re-paste requirements.
 
 ### 2. Critical Requirements Analysis
 
-Acting as a rigorous requirements analyst, `/agentic.grill` audits the entire Project Context for:
+Acting as a rigorous requirements analyst, `/agentic-grill` audits the entire Project Context for:
 
 - **Missing requirements** (unaddressed business rules, user roles, lifecycle states, error paths).
 - **Ambiguous statements** (terms open to multiple interpretations).
@@ -293,7 +293,7 @@ Acting as a rigorous requirements analyst, `/agentic.grill` audits the entire Pr
 
 ### 4. Updating the Document & Explicit Approval Gate
 
-- After each round of answers, `/agentic.grill` updates `docs/context/project-context.md` directly—resolving conflicts, updating affected sections consistently, removing resolved open questions, and recording key architectural rationale in `.agentic/memory/decisions.md` when appropriate.
+- After each round of answers, `/agentic-grill` updates `docs/context/project-context.md` directly—resolving conflicts, updating affected sections consistently, removing resolved open questions, and recording key architectural rationale in `.agentic/memory/decisions.md` when appropriate.
 - `docs/context/raw-requirements.md` remains untouched.
 - **Iterative loop:** After updating, the skill reassesses the entire document for remaining gaps.
 - **Explicit finalization:** The skill must **never** auto-approve `project-context.md`. Only when the developer explicitly confirms they are satisfied does the skill run `atool approve project-context`, setting YAML frontmatter `status: approved` and recording its canonical SHA-256 hash.
@@ -308,29 +308,29 @@ A thoroughly challenged, consistent, developer-approved `docs/context/project-co
 
 Phase 4 translates the approved Project Context into a paradigm-adaptive data architecture and visual ERD—or formally skips database design for database-free projects.
 
-### 1. Invoke `/agentic.db`
+### 1. Invoke `/agentic-db`
 
 ```text
-/agentic.db
+/agentic-db
 ```
 
-On startup, `/agentic.db` runs `atool check`:
+On startup, `/agentic-db` runs `atool check`:
 - Automatically locates `docs/context/project-context.md` and `.agentic/config.yaml`.
 - If `project-context.md` is not yet `approved`, warns the developer and requires explicit confirmation before proceeding.
 - If `project-context.md` was updated after an existing database design was approved (hash drift), highlights the drift and prompts for reassessment.
 
 ### 2. Paradigm-Adaptive Modeling & Database-Free Projects
 
-`/agentic.db` adapts strictly to the technology stack and requirements in `project-context.md` (and `workflow.database.paradigm` in `.agentic/config.yaml`):
+`/agentic-db` adapts strictly to the technology stack and requirements in `project-context.md` (and `workflow.database.paradigm` in `.agentic/config.yaml`):
 
-- **Database-free projects** (e.g., CLI tools, libraries, static sites, pure frontend apps): If `workflow.database.enabled: false` in `.agentic/config.yaml` or the developer confirms no database is needed, `/agentic.db` records `status: not-applicable` in `docs/database/architecture.md` (with `atool config set workflow.database.enabled false`) so Phase 5 proceeds cleanly without blocking.
+- **Database-free projects** (e.g., CLI tools, libraries, static sites, pure frontend apps): If `workflow.database.enabled: false` in `.agentic/config.yaml` or the developer confirms no database is needed, `/agentic-db` records `status: not-applicable` in `docs/database/architecture.md` (with `atool config set workflow.database.enabled false`) so Phase 5 proceeds cleanly without blocking.
 - **Relational (SQL):** Entities, attributes, data types, PKs, FKs, cardinalities, junction tables, normalization, referential integrity, constraints, and indexing strategy.
 - **Document / NoSQL / Key-Value / Graph:** Collections/aggregates, embedded vs. referenced schemas, partition/sort keys, primary access patterns, TTL/consistency rules, and secondary indexes.
 - **Hybrid:** Models each data store according to its paradigm and documents cross-store synchronization boundaries.
 
 ### 3. Design-Only Artifacts (Mermaid + Markdown)
 
-Phase 4 is **design-only**—runnable SQL migrations, DDL, and ORM models are deferred to Phase 6 implementation specs. `/agentic.db` generates two artifacts under `docs/database/`:
+Phase 4 is **design-only**—runnable SQL migrations, DDL, and ORM models are deferred to Phase 6 implementation specs. `/agentic-db` generates two artifacts under `docs/database/`:
 
 1. **`docs/database/erd.md`** — YAML frontmatter (recording `upstream_hashes.project_context`) + a comprehensive **Mermaid `erDiagram`** (or Mermaid data-model/access-pattern diagram for non-relational stores) clearly showing entities/collections, fields, PK/FK/keys, cardinalities, and junction tables.
 2. **`docs/database/architecture.md`** — YAML frontmatter + structured sections:
@@ -343,7 +343,7 @@ Phase 4 is **design-only**—runnable SQL migrations, DDL, and ORM models are de
 
 ### 4. Validation & Explicit Approval
 
-Before finishing, `/agentic.db` self-audits the generated design against `project-context.md` for missing entities/attributes, broken relationships, normalization/access-pattern issues, or unmodeled business rules. If requirements are missing, it asks the developer (and recommends updating `project-context.md`) rather than inventing schema requirements.
+Before finishing, `/agentic-db` self-audits the generated design against `project-context.md` for missing entities/attributes, broken relationships, normalization/access-pattern issues, or unmodeled business rules. If requirements are missing, it asks the developer (and recommends updating `project-context.md`) rather than inventing schema requirements.
 
 Once the developer approves the design, the skill runs `atool approve database`, setting `status: approved` on `docs/database/erd.md` and `docs/database/architecture.md`.
 
@@ -353,20 +353,20 @@ Once the developer approves the design, the skill runs `atool approve database`,
 
 Phase 5 converts the approved Project Context and Database Architecture into an ordered, dependency-aware Development Roadmap broken into manageable, independently verifiable specifications.
 
-### 1. Invoke `/agentic.roadmap`
+### 1. Invoke `/agentic-roadmap`
 
 ```text
-/agentic.roadmap
+/agentic-roadmap
 ```
 
-On startup, `/agentic.roadmap` runs `atool check` and automatically loads:
+On startup, `/agentic-roadmap` runs `atool check` and automatically loads:
 - `docs/context/project-context.md`
 - `docs/database/erd.md` and `docs/database/architecture.md` (unless marked `not-applicable`)
 - `.agentic/memory/decisions.md` and `.agentic/config.yaml`
 
 ### 2. Dependency-Driven Sequencing
 
-`/agentic.roadmap` determines implementation order dynamically from system architecture rather than copying feature order from `project-context.md`, balancing:
+`/agentic-roadmap` determines implementation order dynamically from system architecture rather than copying feature order from `project-context.md`, balancing:
 - Foundational infrastructure and shared modules first.
 - Database/schema dependencies and core domain entities.
 - Business priority and end-to-end vertical value slices.
@@ -426,7 +426,7 @@ specs/P1-S1-core-auth/
 
 ### 2. The Four Phase 6 Skills
 
-#### Step 6a — `/agentic.spec [spec-id]` (Draft & Finalize Specification)
+#### Step 6a — `/agentic-spec [spec-id]` (Draft & Finalize Specification)
 1. Runs `atool check` and selects the next eligible `PLANNED` spec from `docs/roadmap/roadmap.yaml` (or the specified `spec-id`).
 2. Calls `atool roadmap start <spec-id>`:
    - Verifies dependencies and sequential single-active-spec policy (unless `--allow-parallel`).
@@ -435,21 +435,21 @@ specs/P1-S1-core-auth/
 3. Generates `specs/<spec-id>-<slug>/spec.md` derived from `project-context.md`, `docs/database/`, and the roadmap entry's scope/requirements.
 4. Highlights any spec-level ambiguities for quick developer confirmation and stamps `spec.md` as `approved` (`atool approve spec <spec-id>`) before planning.
 
-#### Step 6b — `/agentic.plan [spec-id]` (Technical Implementation Plan & Tasks)
+#### Step 6b — `/agentic-plan [spec-id]` (Technical Implementation Plan & Tasks)
 1. Reads the approved `spec.md`, `project-context.md`, `docs/database/`, `.agentic/memory/`, and existing codebase structure.
 2. Produces:
    - `specs/<spec-id>-<slug>/plan.md` (concrete architecture, files to create/modify, schema/migration steps if applicable, test strategy, edge-case handling).
    - `specs/<spec-id>-<slug>/tasks.md` (small, ordered, checkable implementation tasks).
 3. Presents the plan for developer review/adjustment before coding begins.
 
-#### Step 6c — `/agentic.implement [spec-id]` (Guided Implementation)
+#### Step 6c — `/agentic-implement [spec-id]` (Guided Implementation)
 1. Follows `plan.md` and `tasks.md` sequentially, adhering to `.agentic/memory/conventions.md` and `.agentic/core/rules/`.
 2. Checks off tasks in `tasks.md` as they are implemented and adds corresponding unit/integration tests.
 3. If an unexpected blocker arises, calls `atool roadmap block <spec-id> --reason "..."` and alerts the developer rather than silently improvising around architectural constraints.
 4. Records noteworthy technical decisions or gotchas into `.agentic/memory/decisions.md` or `.agentic/memory/lessons-learned.md`.
-5. Does **not** mark the spec `IMPLEMENTED`; instructs the developer to run `/agentic.verify`.
+5. Does **not** mark the spec `IMPLEMENTED`; instructs the developer to run `/agentic-verify`.
 
-#### Step 6d — `/agentic.verify [spec-id]` (Dual Verification Gate & Roadmap Completion)
+#### Step 6d — `/agentic-verify [spec-id]` (Dual Verification Gate & Roadmap Completion)
 Marking a specification `IMPLEMENTED` requires passing a **three-part verification gate**:
 
 1. **Acceptance Criteria Audit:** The skill evaluates every acceptance criterion in `spec.md` against the actual codebase and records concrete evidence (file paths, test names, behavior checks) in `specs/<spec-id>-<slug>/verification.md`.
@@ -458,7 +458,7 @@ Marking a specification `IMPLEMENTED` requires passing a **three-part verificati
    - Confirms `verification.md` exists with all criteria satisfied and automated checks passing.
    - Stamps the spec `IMPLEMENTED` with `completed_at` in `roadmap.yaml`, rolls up the parent phase status if all specs in the phase are done, and re-renders `ROADMAP.md`.
 
-The next specification never starts automatically; the developer initiates the next cycle with `/agentic.spec`.
+The next specification never starts automatically; the developer initiates the next cycle with `/agentic-spec`.
 
 ---
 
@@ -545,11 +545,11 @@ agentic-tooling/
 
 Documentation must enable any developer with no prior familiarity to install, initialize, customize, and execute the full 6-phase workflow independently:
 
-- **`README.md`:** Overview, core capabilities, 6-phase lifecycle diagram, prerequisites (Python 3.11+), installation (`uv` / `pipx` / `pip`), quick-start walkthrough, CLI & `/agentic.*` skill summary, supported agent adapters, and contribution guide.
+- **`README.md`:** Overview, core capabilities, 6-phase lifecycle diagram, prerequisites (Python 3.11+), installation (`uv` / `pipx` / `pip`), quick-start walkthrough, CLI & `/agentic-*` skill summary, supported agent adapters, and contribution guide.
 - **Dedicated Guides (`docs/`):**
   - Installation & setup guide (greenfield + brownfield)
   - End-to-end 6-phase workflow guide with concrete examples
-  - CLI command & `/agentic.*` skill reference
+  - CLI command & `/agentic-*` skill reference
   - Generated project directory & `.agentic/config.yaml` reference
   - Authoring custom skills, overrides, and new agent adapters
   - Troubleshooting guide (drift resolution, upgrade conflicts, Git/non-Git usage)

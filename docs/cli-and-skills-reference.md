@@ -48,16 +48,16 @@ All inspection/check commands support `--json` for deterministic consumption by 
 
 ---
 
-## Built-In `/agentic.*` Skills
+## Built-In `/agentic-*` Skills
 
 | Skill | Phase | Role | Primary Output |
 |---|---|---|---|
-| `/agentic.context` | 2 | Requirements Analyst | `docs/context/raw-requirements.md`, `docs/context/project-context.md` |
-| `/agentic.grill` | 3 | Requirements Analyst | Refined & approved `docs/context/project-context.md` |
-| `/agentic.db` | 4a | Database Architect | `docs/database/erd.md`, `docs/database/architecture.md` (or `not-applicable`) |
-| `/agentic.design` | 4b | Design Architect | `docs/design/design-system.md`, optional `tokens.json` (or `not-applicable`) |
-| `/agentic.roadmap` | 5 | System Planner | `docs/roadmap/roadmap.yaml`, `docs/roadmap/ROADMAP.md` |
-| `/agentic.spec` | 6a | System Planner | `specs/<id>-<slug>/spec.md` |
-| `/agentic.plan` | 6b | System Planner | `specs/<id>-<slug>/plan.md`, `tasks.md` |
-| `/agentic.implement` | 6c | Implementation Engineer | Application source code & tests |
-| `/agentic.verify` | 6d | Verification Reviewer | `specs/<id>-<slug>/verification.md` + `IMPLEMENTED` stamp |
+| `/agentic-context` | 2 | Requirements Analyst | `docs/context/raw-requirements.md`, `docs/context/project-context.md` |
+| `/agentic-grill` | 3 | Requirements Analyst | Refined & approved `docs/context/project-context.md` |
+| `/agentic-db` | 4a | Database Architect | `docs/database/erd.md`, `docs/database/architecture.md` (or `not-applicable`) |
+| `/agentic-design` | 4b | Design Architect | `docs/design/design-system.md`, optional `tokens.json` (or `not-applicable`) |
+| `/agentic-roadmap` | 5 | System Planner | `docs/roadmap/roadmap.yaml`, `docs/roadmap/ROADMAP.md` |
+| `/agentic-spec` | 6a | System Planner | `specs/<id>-<slug>/spec.md` |
+| `/agentic-plan` | 6b | System Planner | `specs/<id>-<slug>/plan.md`, `tasks.md` |
+| `/agentic-implement` | 6c | Implementation Engineer | Application source code & tests |
+| `/agentic-verify` | 6d | Verification Reviewer | `specs/<id>-<slug>/verification.md` + `IMPLEMENTED` stamp |

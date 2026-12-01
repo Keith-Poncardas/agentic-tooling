@@ -1,5 +1,5 @@
 ---
-name: agentic.spec
+name: agentic-spec
 description: Phase 6a — Start the next roadmap specification and draft a complete, unambiguous specs/<id>-<slug>/spec.md.
 argument_hint: "[spec-id (optional; defaults to next eligible roadmap spec)]"
 phase: 6
@@ -37,4 +37,4 @@ Adopt the **System Planner** role (`.agentic/core/agents/system-planner.md`).
   ```bash
   atool approve spec <spec-id>
   ```
-- Direct the developer to run `/agentic.plan <spec-id>` next.
+- Direct the developer to run `/agentic-plan <spec-id>` next.

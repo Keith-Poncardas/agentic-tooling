@@ -29,4 +29,4 @@ updated_at: ""
 <!-- Security, data integrity, performance, reliability, observability -->
 
 ## 8. Open Questions & Ambiguities
-<!-- Unresolved items to grill during Phase 3 (/agentic.grill) -->
+<!-- Unresolved items to grill during Phase 3 (/agentic-grill) -->

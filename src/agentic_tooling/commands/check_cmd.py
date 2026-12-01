@@ -173,7 +173,7 @@ def status_command(
                 f"[bold cyan]In Progress:[/bold cyan] {', '.join(roadmap_summary['in_progress'])}"
             )
     else:
-        console.print("[dim]Roadmap not generated yet (run /agentic.roadmap after Phase 4).[/dim]")
+        console.print("[dim]Roadmap not generated yet (run /agentic-roadmap after Phase 4).[/dim]")
 
     if report.findings:
         console.print("\n[bold yellow]Gate / Drift Findings:[/bold yellow]")

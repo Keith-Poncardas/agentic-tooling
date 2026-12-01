@@ -52,7 +52,7 @@ def load_roadmap(paths: ProjectPaths) -> dict[str, Any]:
     """Load `docs/roadmap/roadmap.yaml`."""
     if not paths.roadmap_yaml_file.is_file():
         raise RoadmapError(
-            f"Roadmap file not found: {paths.roadmap_yaml_file}. Run /agentic.roadmap first."
+            f"Roadmap file not found: {paths.roadmap_yaml_file}. Run /agentic-roadmap first."
         )
     raw = yaml.safe_load(paths.roadmap_yaml_file.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
@@ -331,7 +331,7 @@ def complete_spec(paths: ProjectPaths, spec_id: str, force: bool = False) -> Tra
         if spec_dir is None or not (spec_dir / "verification.md").is_file():
             raise RoadmapError(
                 f"Cannot mark '{spec_id}' IMPLEMENTED: missing verification.md in specs/{spec_id}-*/. "
-                "Run /agentic.verify first (or pass --force to override)."
+                "Run /agentic-verify first (or pass --force to override)."
             )
         ver_text = (spec_dir / "verification.md").read_text(encoding="utf-8")
         if _UNCHECKED_BOX_RE.search(ver_text):

@@ -1,6 +1,6 @@
 # Raw Project Requirements
 
-> Immutable archive of raw, unstructured project requirements captured during Phase 2 (`/agentic.context`).
+> Immutable archive of raw, unstructured project requirements captured during Phase 2 (`/agentic-context`).
 > Append new timestamped sections below; never delete or overwrite prior entries.
 
 <!-- Example:

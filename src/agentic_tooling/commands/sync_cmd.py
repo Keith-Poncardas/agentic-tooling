@@ -79,7 +79,8 @@ def upgrade_command(
     console.print(
         f"[bold green]Upgrade complete:[/bold green] "
         f"{len(upgrade_report.updated)} updated, {len(upgrade_report.added)} added, "
-        f"{len(upgrade_report.unchanged)} unchanged, {len(upgrade_report.conflicts)} conflict(s)."
+        f"{len(upgrade_report.removed)} removed, {len(upgrade_report.unchanged)} unchanged, "
+        f"{len(upgrade_report.conflicts)} conflict(s)."
     )
     if upgrade_report.conflict_files:
         console.print(
