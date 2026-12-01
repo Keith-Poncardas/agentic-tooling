@@ -1,0 +1,137 @@
+"""Canonical project path resolution for agentic-tooling."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from agentic_tooling import AGENTIC_DIR, CONFIG_FILENAME, MANIFEST_FILENAME
+
+
+class ProjectNotInitializedError(RuntimeError):
+    """Raised when no .agentic/config.yaml is found in the current directory hierarchy."""
+
+
+@dataclass(frozen=True)
+class ProjectPaths:
+    """Resolved canonical paths for an initialized agentic project."""
+
+    root: Path
+
+    @property
+    def agentic_dir(self) -> Path:
+        return self.root / AGENTIC_DIR
+
+    @property
+    def config_file(self) -> Path:
+        return self.agentic_dir / CONFIG_FILENAME
+
+    @property
+    def manifest_file(self) -> Path:
+        return self.agentic_dir / MANIFEST_FILENAME
+
+    @property
+    def core_dir(self) -> Path:
+        return self.agentic_dir / "core"
+
+    @property
+    def custom_dir(self) -> Path:
+        return self.agentic_dir / "custom"
+
+    @property
+    def memory_dir(self) -> Path:
+        return self.agentic_dir / "memory"
+
+    @property
+    def tools_dir(self) -> Path:
+        return self.agentic_dir / "tools"
+
+    @property
+    def docs_dir(self) -> Path:
+        return self.root / "docs"
+
+    @property
+    def context_dir(self) -> Path:
+        return self.docs_dir / "context"
+
+    @property
+    def raw_requirements_file(self) -> Path:
+        return self.context_dir / "raw-requirements.md"
+
+    @property
+    def project_context_file(self) -> Path:
+        return self.context_dir / "project-context.md"
+
+    @property
+    def database_dir(self) -> Path:
+        return self.docs_dir / "database"
+
+    @property
+    def database_erd_file(self) -> Path:
+        return self.database_dir / "erd.md"
+
+    @property
+    def database_architecture_file(self) -> Path:
+        return self.database_dir / "architecture.md"
+
+    @property
+    def roadmap_dir(self) -> Path:
+        return self.docs_dir / "roadmap"
+
+    @property
+    def roadmap_yaml_file(self) -> Path:
+        return self.roadmap_dir / "roadmap.yaml"
+
+    @property
+    def roadmap_md_file(self) -> Path:
+        return self.roadmap_dir / "ROADMAP.md"
+
+    @property
+    def architecture_dir(self) -> Path:
+        return self.docs_dir / "architecture"
+
+    @property
+    def specs_dir(self) -> Path:
+        return self.root / "specs"
+
+    @property
+    def agents_md_file(self) -> Path:
+        return self.root / "AGENTS.md"
+
+    def spec_dir(self, spec_id: str, slug: str) -> Path:
+        return self.specs_dir / f"{spec_id}-{slug}"
+
+    def find_spec_dir(self, spec_id: str) -> Path | None:
+        """Locate an existing spec workspace matching `<spec_id>-*` or `<spec_id>`."""
+        if not self.specs_dir.exists():
+            return None
+        exact = self.specs_dir / spec_id
+        if exact.is_dir():
+            return exact
+        prefix = f"{spec_id}-"
+        for child in sorted(self.specs_dir.iterdir()):
+            if child.is_dir() and child.name.startswith(prefix):
+                return child
+        return None
+
+
+def find_project_root(start: Path | None = None) -> Path:
+    """Walk upward from `start` (or CWD) to find the nearest `.agentic/config.yaml`."""
+    current = (start or Path.cwd()).resolve()
+    for candidate in (current, *current.parents):
+        if (candidate / AGENTIC_DIR / CONFIG_FILENAME).is_file():
+            return candidate
+    raise ProjectNotInitializedError(
+        "No initialized agentic project found (missing '.agentic/config.yaml'). "
+        "Run 'atool init' or 'atool init --here' first."
+    )
+
+
+def get_project_paths(start: Path | None = None) -> ProjectPaths:
+    """Resolve `ProjectPaths` for the enclosing agentic project."""
+    return ProjectPaths(root=find_project_root(start))
+
+
+def get_bundled_assets_root() -> Path:
+    """Return the path to bundled package assets inside `agentic_tooling/assets`."""
+    return Path(__file__).resolve().parent / "assets"

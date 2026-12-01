@@ -1,0 +1,441 @@
+"""Development Roadmap (`roadmap.yaml`) validation, transitions, rollups, and `ROADMAP.md` rendering."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+import yaml
+
+from agentic_tooling.git_utils import ensure_spec_branch
+from agentic_tooling.paths import ProjectPaths
+
+VALID_SPEC_STATUSES: tuple[str, ...] = (
+    "PLANNED",
+    "IN PROGRESS",
+    "IMPLEMENTED",
+    "BLOCKED",
+    "SUPERSEDED",
+)
+
+_UNCHECKED_BOX_RE = re.compile(r"^\s*[-*]\s+\[\s\]", re.MULTILINE)
+_CHECKED_BOX_RE = re.compile(r"^\s*[-*]\s+\[[xX]\]", re.MULTILINE)
+
+
+class RoadmapError(ValueError):
+    """Raised when `roadmap.yaml` violates schema, dependency, or transition rules."""
+
+
+@dataclass(frozen=True)
+class TransitionResult:
+    spec_id: str
+    status: str
+    phase_id: str
+    phase_status: str
+    spec_dir: str | None = None
+    git_message: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "spec_id": self.spec_id,
+            "spec_status": self.status,
+            "phase_id": self.phase_id,
+            "phase_status": self.phase_status,
+            "spec_dir": self.spec_dir,
+            "git_message": self.git_message,
+        }
+
+
+def load_roadmap(paths: ProjectPaths) -> dict[str, Any]:
+    """Load `docs/roadmap/roadmap.yaml`."""
+    if not paths.roadmap_yaml_file.is_file():
+        raise RoadmapError(
+            f"Roadmap file not found: {paths.roadmap_yaml_file}. Run /agentic.roadmap first."
+        )
+    raw = yaml.safe_load(paths.roadmap_yaml_file.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise RoadmapError("docs/roadmap/roadmap.yaml must be a YAML mapping.")
+    return raw
+
+
+def save_roadmap(paths: ProjectPaths, data: dict[str, Any]) -> None:
+    """Validate, roll up phase statuses, save `roadmap.yaml`, and regenerate `ROADMAP.md`."""
+    apply_phase_rollups(data)
+    validate_roadmap_data(data)
+    paths.roadmap_yaml_file.parent.mkdir(parents=True, exist_ok=True)
+    paths.roadmap_yaml_file.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    paths.roadmap_md_file.write_text(render_roadmap_markdown(data), encoding="utf-8")
+
+
+def validate_roadmap_data(data: dict[str, Any]) -> list[str]:
+    """Validate phases, unique spec IDs, statuses, dependency existence, and DAG acyclicity."""
+    if not isinstance(data, dict):
+        raise RoadmapError("Roadmap root must be a mapping.")
+    phases = data.get("phases")
+    if not isinstance(phases, list):
+        raise RoadmapError("'phases' must be a list.")
+
+    seen_ids: set[str] = set()
+    spec_deps: dict[str, list[str]] = {}
+
+    for p_idx, phase in enumerate(phases):
+        if not isinstance(phase, dict):
+            raise RoadmapError(f"Phase at index {p_idx} must be a mapping.")
+        if not phase.get("id") or not phase.get("title"):
+            raise RoadmapError(f"Phase at index {p_idx} requires 'id' and 'title'.")
+        specs = phase.get("specs", [])
+        if not isinstance(specs, list):
+            raise RoadmapError(f"Phase '{phase['id']}' 'specs' must be a list.")
+
+        for s_idx, spec in enumerate(specs):
+            if not isinstance(spec, dict):
+                raise RoadmapError(
+                    f"Spec at index {s_idx} in phase '{phase['id']}' must be a mapping."
+                )
+            spec_id = str(spec.get("id", "")).strip()
+            if not spec_id:
+                raise RoadmapError(f"Spec at index {s_idx} in phase '{phase['id']}' missing 'id'.")
+            if spec_id in seen_ids:
+                raise RoadmapError(f"Duplicate specification ID '{spec_id}'.")
+            seen_ids.add(spec_id)
+
+            if not spec.get("title"):
+                raise RoadmapError(f"Spec '{spec_id}' missing 'title'.")
+            status = str(spec.get("status", "PLANNED")).strip().upper()
+            if status not in VALID_SPEC_STATUSES:
+                raise RoadmapError(
+                    f"Spec '{spec_id}' has invalid status '{status}'. "
+                    f"Allowed: {', '.join(VALID_SPEC_STATUSES)}"
+                )
+            deps = spec.get("depends_on", [])
+            if not isinstance(deps, list):
+                raise RoadmapError(f"Spec '{spec_id}' 'depends_on' must be a list.")
+            spec_deps[spec_id] = [str(d).strip() for d in deps if str(d).strip()]
+
+    # Verify dependency targets exist
+    for spec_id, deps in spec_deps.items():
+        for dep in deps:
+            if dep == spec_id:
+                raise RoadmapError(f"Spec '{spec_id}' cannot depend on itself.")
+            if dep not in seen_ids:
+                raise RoadmapError(f"Spec '{spec_id}' depends on unknown spec '{dep}'.")
+
+    # Verify DAG acyclicity (DFS 3-color)
+    color: dict[str, int] = {sid: 0 for sid in seen_ids}  # 0=white, 1=gray, 2=black
+
+    def dfs(node: str, trail: list[str]) -> None:
+        color[node] = 1
+        for dep in spec_deps[node]:
+            if color[dep] == 1:
+                cycle = " -> ".join([*trail, dep])
+                raise RoadmapError(f"Circular specification dependency detected: {cycle}")
+            if color[dep] == 0:
+                dfs(dep, [*trail, dep])
+        color[node] = 2
+
+    for sid in seen_ids:
+        if color[sid] == 0:
+            dfs(sid, [sid])
+
+    return list(seen_ids)
+
+
+def compute_phase_status(specs: list[dict[str, Any]]) -> str:
+    """Roll up phase status from its non-SUPERSEDED specifications."""
+    active = [s for s in specs if str(s.get("status", "PLANNED")).upper() != "SUPERSEDED"]
+    if not active:
+        return "SUPERSEDED" if specs else "PLANNED"
+    statuses = [str(s.get("status", "PLANNED")).upper() for s in active]
+    if all(st == "IMPLEMENTED" for st in statuses):
+        return "IMPLEMENTED"
+    if any(st == "IN PROGRESS" for st in statuses):
+        return "IN PROGRESS"
+    if any(st == "BLOCKED" for st in statuses):
+        return "BLOCKED"
+    if any(st == "IMPLEMENTED" for st in statuses):
+        return "IN PROGRESS"
+    return "PLANNED"
+
+
+def apply_phase_rollups(data: dict[str, Any]) -> None:
+    """Update every phase's `status` field based on its specs."""
+    for phase in data.get("phases", []):
+        if isinstance(phase, dict):
+            phase["status"] = compute_phase_status(phase.get("specs", []))
+
+
+def _index_specs(data: dict[str, Any]) -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
+    index: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
+    for phase in data.get("phases", []):
+        for spec in phase.get("specs", []):
+            index[str(spec["id"])] = (phase, spec)
+    return index
+
+
+def get_next_eligible_spec(data: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the first `PLANNED` spec whose `depends_on` are all `IMPLEMENTED`."""
+    validate_roadmap_data(data)
+    index = _index_specs(data)
+    for phase in data.get("phases", []):
+        for spec in phase.get("specs", []):
+            if str(spec.get("status", "PLANNED")).upper() != "PLANNED":
+                continue
+            deps = spec.get("depends_on", []) or []
+            if all(str(index[d][1].get("status", "")).upper() == "IMPLEMENTED" for d in deps):
+                return {
+                    "phase_id": phase["id"],
+                    "phase_title": phase["title"],
+                    **spec,
+                }
+    return None
+
+
+def start_spec(
+    paths: ProjectPaths,
+    config: dict[str, Any],
+    spec_id: str,
+    allow_parallel: bool = False,
+    force: bool = False,
+) -> TransitionResult:
+    """Transition a specification to `IN PROGRESS`, validating dependencies and sequential lock."""
+    data = load_roadmap(paths)
+    validate_roadmap_data(data)
+    index = _index_specs(data)
+    if spec_id not in index:
+        raise RoadmapError(f"Specification '{spec_id}' not found in roadmap.")
+
+    phase, spec = index[spec_id]
+    current_status = str(spec.get("status", "PLANNED")).upper()
+    if current_status == "IMPLEMENTED":
+        raise RoadmapError(f"Spec '{spec_id}' is already IMPLEMENTED.")
+    if current_status == "SUPERSEDED":
+        raise RoadmapError(f"Spec '{spec_id}' is SUPERSEDED and cannot be started.")
+
+    parallel_allowed = allow_parallel or bool(
+        config.get("workflow", {}).get("roadmap", {}).get("allow_parallel_specs", False)
+    )
+    if not parallel_allowed and not force:
+        in_progress = [
+            sid
+            for sid, (_, s) in index.items()
+            if sid != spec_id and str(s.get("status", "")).upper() == "IN PROGRESS"
+        ]
+        if in_progress:
+            raise RoadmapError(
+                f"Sequential mode active: spec(s) {', '.join(in_progress)} are already IN PROGRESS. "
+                "Complete them first or pass --allow-parallel."
+            )
+
+    if not force:
+        unmet = [
+            dep
+            for dep in (spec.get("depends_on") or [])
+            if str(index[dep][1].get("status", "")).upper() != "IMPLEMENTED"
+        ]
+        if unmet:
+            raise RoadmapError(
+                f"Cannot start '{spec_id}'; unmet dependencies: {', '.join(unmet)}. "
+                "Complete them first or pass --force."
+            )
+
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    spec["status"] = "IN PROGRESS"
+    spec["started_at"] = spec.get("started_at") or now
+    spec.pop("blocked_reason", None)
+
+    slug = str(spec.get("slug") or _slugify(str(spec.get("title", spec_id))))
+    spec["slug"] = slug
+    spec_dir = paths.spec_dir(spec_id, slug)
+    spec_dir.mkdir(parents=True, exist_ok=True)
+
+    git_message: str | None = None
+    git_cfg = config.get("workflow", {}).get("git", {})
+    if bool(git_cfg.get("branch_per_spec", False)):
+        prefix = str(git_cfg.get("branch_prefix", "spec/"))
+        git_res = ensure_spec_branch(paths.root, f"{prefix}{spec_id}-{slug}")
+        git_message = git_res.message
+
+    save_roadmap(paths, data)
+    return TransitionResult(
+        spec_id=spec_id,
+        status=spec["status"],
+        phase_id=str(phase["id"]),
+        phase_status=str(phase["status"]),
+        spec_dir=spec_dir.relative_to(paths.root).as_posix(),
+        git_message=git_message,
+    )
+
+
+def block_spec(paths: ProjectPaths, spec_id: str, reason: str) -> TransitionResult:
+    """Mark a specification as `BLOCKED` with an explicit reason."""
+    if not reason.strip():
+        raise RoadmapError("A non-empty --reason is required when blocking a specification.")
+    data = load_roadmap(paths)
+    validate_roadmap_data(data)
+    index = _index_specs(data)
+    if spec_id not in index:
+        raise RoadmapError(f"Specification '{spec_id}' not found in roadmap.")
+
+    phase, spec = index[spec_id]
+    spec["status"] = "BLOCKED"
+    spec["blocked_reason"] = reason.strip()
+    save_roadmap(paths, data)
+    return TransitionResult(
+        spec_id=spec_id,
+        status=spec["status"],
+        phase_id=str(phase["id"]),
+        phase_status=str(phase["status"]),
+    )
+
+
+def supersede_spec(paths: ProjectPaths, spec_id: str, by_id: str) -> TransitionResult:
+    """Mark a specification `SUPERSEDED` by another spec while preserving roadmap history."""
+    data = load_roadmap(paths)
+    validate_roadmap_data(data)
+    index = _index_specs(data)
+    if spec_id not in index:
+        raise RoadmapError(f"Specification '{spec_id}' not found in roadmap.")
+    if by_id not in index:
+        raise RoadmapError(f"Replacement specification '{by_id}' not found in roadmap.")
+    if spec_id == by_id:
+        raise RoadmapError("A specification cannot supersede itself.")
+
+    phase, spec = index[spec_id]
+    spec["status"] = "SUPERSEDED"
+    spec["superseded_by"] = by_id
+    save_roadmap(paths, data)
+    return TransitionResult(
+        spec_id=spec_id,
+        status=spec["status"],
+        phase_id=str(phase["id"]),
+        phase_status=str(phase["status"]),
+    )
+
+
+def complete_spec(paths: ProjectPaths, spec_id: str, force: bool = False) -> TransitionResult:
+    """Validate `verification.md` gate, mark spec `IMPLEMENTED`, roll up phase, and render ROADMAP.md."""
+    data = load_roadmap(paths)
+    validate_roadmap_data(data)
+    index = _index_specs(data)
+    if spec_id not in index:
+        raise RoadmapError(f"Specification '{spec_id}' not found in roadmap.")
+
+    phase, spec = index[spec_id]
+    spec_dir = paths.find_spec_dir(spec_id)
+    if not force:
+        if spec_dir is None or not (spec_dir / "verification.md").is_file():
+            raise RoadmapError(
+                f"Cannot mark '{spec_id}' IMPLEMENTED: missing verification.md in specs/{spec_id}-*/. "
+                "Run /agentic.verify first (or pass --force to override)."
+            )
+        ver_text = (spec_dir / "verification.md").read_text(encoding="utf-8")
+        if _UNCHECKED_BOX_RE.search(ver_text):
+            raise RoadmapError(
+                f"Cannot mark '{spec_id}' IMPLEMENTED: verification.md still has unchecked '[ ]' criteria."
+            )
+        if not _CHECKED_BOX_RE.search(ver_text):
+            raise RoadmapError(
+                f"Cannot mark '{spec_id}' IMPLEMENTED: verification.md must record at least one verified '[x]' criterion."
+            )
+
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    spec["status"] = "IMPLEMENTED"
+    spec["completed_at"] = now
+    spec.pop("blocked_reason", None)
+    save_roadmap(paths, data)
+    return TransitionResult(
+        spec_id=spec_id,
+        status=spec["status"],
+        phase_id=str(phase["id"]),
+        phase_status=str(phase["status"]),
+        spec_dir=spec_dir.relative_to(paths.root).as_posix() if spec_dir else None,
+    )
+
+
+def render_roadmap_markdown(data: dict[str, Any]) -> str:
+    """Render a deterministic, human-readable `docs/roadmap/ROADMAP.md` from `roadmap.yaml`."""
+    meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+    phases = data.get("phases", [])
+
+    counts: dict[str, int] = {st: 0 for st in VALID_SPEC_STATUSES}
+    for phase in phases:
+        for spec in phase.get("specs", []):
+            st = str(spec.get("status", "PLANNED")).upper()
+            counts[st] = counts.get(st, 0) + 1
+
+    total_active = sum(v for k, v in counts.items() if k != "SUPERSEDED")
+    done = counts["IMPLEMENTED"]
+    pct = int(round((done / total_active) * 100)) if total_active else 0
+
+    lines: list[str] = [
+        "<!-- Generated from docs/roadmap/roadmap.yaml by 'atool roadmap render'. Do not hand-edit statuses. -->",
+        "",
+        "# Development Roadmap",
+        "",
+        f"- **Roadmap Status:** `{meta.get('status', 'draft')}` (v{meta.get('version', 1)})",
+        f"- **Progress:** {done}/{total_active} specifications implemented ({pct}%)",
+        "",
+        "| Status | Count |",
+        "|---|---:|",
+        f"| IMPLEMENTED | {counts['IMPLEMENTED']} |",
+        f"| IN PROGRESS | {counts['IN PROGRESS']} |",
+        f"| PLANNED | {counts['PLANNED']} |",
+        f"| BLOCKED | {counts['BLOCKED']} |",
+        f"| SUPERSEDED | {counts['SUPERSEDED']} |",
+        "",
+        "## Overview",
+        "",
+        "```text",
+    ]
+
+    for phase in phases:
+        p_status = compute_phase_status(phase.get("specs", []))
+        lines.append(f"{phase['id']} — {phase['title']}  [STATUS: {p_status}]")
+        for spec in phase.get("specs", []):
+            st = str(spec.get("status", "PLANNED")).upper()
+            lines.append(f"    [{st:<11}] {spec['id']} — {spec['title']}")
+        lines.append("")
+
+    lines.append("```")
+    lines.append("")
+    lines.append("## Phase Details")
+    lines.append("")
+
+    for phase in phases:
+        p_status = compute_phase_status(phase.get("specs", []))
+        lines.append(f"### {phase['id']} — {phase['title']} (`{p_status}`)")
+        if phase.get("milestone"):
+            lines.append(f"**Milestone:** {phase['milestone']}")
+        lines.append("")
+        for spec in phase.get("specs", []):
+            st = str(spec.get("status", "PLANNED")).upper()
+            lines.append(f"#### `[{st}]` {spec['id']}: {spec['title']}")
+            if spec.get("objective"):
+                lines.append(f"- **Objective:** {spec['objective']}")
+            deps = spec.get("depends_on") or []
+            lines.append(f"- **Depends on:** {', '.join(deps) if deps else 'None'}")
+            if spec.get("blocked_reason"):
+                lines.append(f"- **Blocked reason:** {spec['blocked_reason']}")
+            if spec.get("superseded_by"):
+                lines.append(f"- **Superseded by:** `{spec['superseded_by']}`")
+            if spec.get("completed_at"):
+                lines.append(f"- **Completed at:** `{spec['completed_at']}`")
+            criteria = spec.get("acceptance_criteria") or []
+            if criteria:
+                lines.append("- **Acceptance Criteria:**")
+                box = "x" if st == "IMPLEMENTED" else " "
+                for item in criteria:
+                    lines.append(f"  - [{box}] {item}")
+            lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug or "spec"

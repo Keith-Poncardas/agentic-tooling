@@ -1,0 +1,236 @@
+"""`atool init` command — greenfield and brownfield project initialization."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.panel import Panel
+from rich.prompt import Confirm, Prompt
+
+from agentic_tooling.adapters import sync_all_adapters
+from agentic_tooling.commands._output import console, emit_json, fail, is_interactive_tty
+from agentic_tooling.config import (
+    SUPPORTED_AGENTS,
+    ConfigError,
+    default_config,
+    detect_project_commands,
+    save_config,
+)
+from agentic_tooling.git_utils import init_git_repo
+from agentic_tooling.manifest import install_core_assets, load_manifest, save_manifest
+from agentic_tooling.paths import ProjectPaths, get_bundled_assets_root
+
+
+def init_command(
+    target_dir: Annotated[
+        str | None,
+        typer.Argument(help="Directory name for a new project (omit when using --here)."),
+    ] = None,
+    here: Annotated[
+        bool,
+        typer.Option("--here", help="Initialize inside the current directory (brownfield safe)."),
+    ] = False,
+    agent: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--agent",
+            "-a",
+            help="Target AI agent(s) to enable (repeatable or comma-separated: antigravity, claude, cursor, copilot, gemini).",
+        ),
+    ] = None,
+    no_db: Annotated[
+        bool,
+        typer.Option(
+            "--no-db", help="Disable Phase 4 database workflow for database-free projects."
+        ),
+    ] = False,
+    branch_per_spec: Annotated[
+        bool,
+        typer.Option(
+            "--branch-per-spec", help="Auto-create a Git branch on 'atool roadmap start'."
+        ),
+    ] = False,
+    no_git: Annotated[
+        bool,
+        typer.Option("--no-git", help="Skip Git repository initialization."),
+    ] = False,
+    non_interactive: Annotated[
+        bool,
+        typer.Option(
+            "--non-interactive", "-y", help="Accept defaults/flags without interactive prompts."
+        ),
+    ] = False,
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force", help="Overwrite existing .agentic/config.yaml if already initialized."
+        ),
+    ] = False,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit structured JSON output."),
+    ] = False,
+) -> None:
+    """Initialize a new or existing project with the canonical `.agentic/` SDD environment."""
+    if here and target_dir:
+        fail("Pass either a target directory OR --here, not both.", as_json=as_json)
+
+    if here:
+        root = Path.cwd().resolve()
+    elif target_dir:
+        root = (Path.cwd() / target_dir).resolve()
+    else:
+        fail(
+            "Specify a project directory (e.g., 'atool init my-app') or pass '--here'.",
+            as_json=as_json,
+        )
+
+    paths = ProjectPaths(root=root)
+    if paths.config_file.is_file() and not force:
+        fail(
+            f"Project already initialized at '{root}'. Use 'atool upgrade' or pass '--force'.",
+            as_json=as_json,
+        )
+
+    root.mkdir(parents=True, exist_ok=True)
+    interactive = not non_interactive and not as_json and is_interactive_tty()
+
+    project_name = root.name
+    selected_agents = _parse_agents(agent)
+    db_enabled = not no_db
+    use_branch_per_spec = branch_per_spec
+    detected_commands = detect_project_commands(root)
+
+    if interactive:
+        console.print(Panel.fit(f"[bold cyan]atool init[/bold cyan] — {root}"))
+        project_name = Prompt.ask("Project name", default=project_name)
+        if selected_agents is None:
+            raw_agents = Prompt.ask(
+                f"Enabled AI agents (comma-separated from: {', '.join(SUPPORTED_AGENTS)})",
+                default="antigravity,claude",
+            )
+            selected_agents = _parse_agents([raw_agents])
+        if not no_db:
+            db_enabled = Confirm.ask("Does this project use a database (Phase 4)?", default=True)
+        if not branch_per_spec:
+            use_branch_per_spec = Confirm.ask(
+                "Auto-create a Git branch per specification in Phase 6?",
+                default=False,
+            )
+
+    if selected_agents is None:
+        selected_agents = ["antigravity", "claude"]
+
+    try:
+        config = default_config(
+            project_name=project_name,
+            enabled_agents=selected_agents,
+            database_enabled=db_enabled,
+            branch_per_spec=use_branch_per_spec,
+            commands=detected_commands,
+        )
+        config = save_config(paths.config_file, config)
+    except ConfigError as exc:
+        fail(str(exc), as_json=as_json)
+
+    # Scaffold user-owned directories & starters (non-destructive on brownfield)
+    _scaffold_project_directories(paths)
+    core_hashes = install_core_assets(paths, overwrite=True)
+
+    manifest = load_manifest(paths)
+    manifest["core_files"] = core_hashes
+    save_manifest(paths, manifest)
+
+    sync_report = sync_all_adapters(paths, config)
+
+    git_status = "skipped (--no-git)"
+    if not no_git:
+        git_res = init_git_repo(root)
+        git_status = git_res.message
+
+    payload = {
+        "status": "ok",
+        "root": root.as_posix(),
+        "project_name": project_name,
+        "enabled_agents": config["agents"]["enabled"],
+        "database_enabled": config["workflow"]["database"]["enabled"],
+        "detected_commands": detected_commands,
+        "git": git_status,
+        "core_files_installed": len(core_hashes),
+        "sync": sync_report.to_dict(),
+    }
+
+    if as_json:
+        emit_json(payload)
+        return
+
+    console.print(
+        Panel(
+            f"[bold green]Initialized agentic environment[/bold green] in [cyan]{root}[/cyan]\n"
+            f"• Agents enabled: [bold]{', '.join(sync_report.adapters_synced)}[/bold]\n"
+            f"• Core assets installed: [bold]{len(core_hashes)}[/bold]\n"
+            f"• Skills compiled: [bold]{len(sync_report.skills_compiled)}[/bold] "
+            f"({', '.join('/' + s for s in sync_report.skills_compiled)})\n"
+            f"• Git: {git_status}\n\n"
+            f"[bold]Next step:[/bold] Open your AI coding agent and run [cyan]/agentic.context[/cyan] "
+            f"with your raw project vision.",
+            title="atool init",
+        )
+    )
+
+
+def _parse_agents(raw: list[str] | None) -> list[str] | None:
+    if not raw:
+        return None
+    parsed: list[str] = []
+    for entry in raw:
+        for item in entry.split(","):
+            clean = item.strip().lower()
+            if clean and clean not in parsed:
+                parsed.append(clean)
+    return parsed
+
+
+def _scaffold_project_directories(paths: ProjectPaths) -> None:
+    starters = get_bundled_assets_root() / "starters"
+    templates = get_bundled_assets_root() / "core" / "templates"
+
+    # Custom override directories
+    for sub in ("skills", "rules", "agents", "prompts"):
+        (paths.custom_dir / sub).mkdir(parents=True, exist_ok=True)
+
+    # Documentation & spec workspaces
+    for d in (
+        paths.context_dir,
+        paths.database_dir,
+        paths.roadmap_dir,
+        paths.architecture_dir,
+        paths.specs_dir,
+        paths.memory_dir,
+        paths.tools_dir,
+    ):
+        d.mkdir(parents=True, exist_ok=True)
+
+    # Copy starter files only if absent (brownfield-safe)
+    memory_starters = starters / "memory"
+    if memory_starters.is_dir():
+        for src in sorted(memory_starters.glob("*.md")):
+            dest = paths.memory_dir / src.name
+            if not dest.exists():
+                dest.write_bytes(src.read_bytes())
+
+    mcp_src = starters / "tools" / "mcp-template.json"
+    mcp_dest = paths.tools_dir / "mcp-template.json"
+    if mcp_src.is_file() and not mcp_dest.exists():
+        mcp_dest.write_bytes(mcp_src.read_bytes())
+
+    arch_src = starters / "architecture-overview.md"
+    arch_dest = paths.architecture_dir / "overview.md"
+    if arch_src.is_file() and not arch_dest.exists():
+        arch_dest.write_bytes(arch_src.read_bytes())
+
+    raw_src = templates / "raw-requirements.md"
+    if raw_src.is_file() and not paths.raw_requirements_file.exists():
+        paths.raw_requirements_file.write_bytes(raw_src.read_bytes())
