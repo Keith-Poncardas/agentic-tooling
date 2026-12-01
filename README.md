@@ -44,6 +44,11 @@ flowchart LR
 
 ```powershell
 irm https://raw.githubusercontent.com/Keith-Poncardas/agentic-tooling/main/install.ps1 | iex
+
+# Or install with uv:
+uv tool install git+https://github.com/Keith-Poncardas/agentic-tooling.git
+# From a local checkout:
+uv tool install .
 ```
 
 ### macOS / Linux
