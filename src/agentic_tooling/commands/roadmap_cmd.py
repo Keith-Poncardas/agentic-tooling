@@ -11,6 +11,7 @@ from agentic_tooling.config import ConfigError, load_config
 from agentic_tooling.paths import ProjectNotInitializedError, get_project_paths
 from agentic_tooling.roadmap import (
     RoadmapError,
+    add_change_spec,
     block_spec,
     complete_spec,
     get_next_eligible_spec,
@@ -18,6 +19,7 @@ from agentic_tooling.roadmap import (
     save_roadmap,
     start_spec,
     supersede_spec,
+    sync_roadmap_upstream_hashes,
     validate_roadmap_data,
 )
 
@@ -189,3 +191,129 @@ def roadmap_complete(
         f"[bold green]Completed[/bold green] [cyan]{res.spec_id}[/cyan] -> [bold]IMPLEMENTED[/bold] "
         f"(phase {res.phase_id}: {res.phase_status})"
     )
+
+
+@roadmap_app.command("add")
+def roadmap_add(
+    kind: Annotated[
+        str,
+        typer.Option("--kind", "-k", help="Change type: 'feature' (FEAT-NNN) or 'fix' (FIX-NNN)."),
+    ],
+    title: Annotated[
+        str,
+        typer.Option("--title", "-t", help="Concise title for the feature or bug fix."),
+    ],
+    objective: Annotated[
+        str,
+        typer.Option("--objective", "-o", help="Short objective or symptom -> root-cause summary."),
+    ] = "",
+    phase: Annotated[
+        str | None,
+        typer.Option(
+            "--phase",
+            "-p",
+            help="Target phase ID (defaults to auto-managed FEATURES or FIXES phase).",
+        ),
+    ] = None,
+    phase_title: Annotated[
+        str | None,
+        typer.Option(
+            "--phase-title",
+            help="Title for a new named phase when --phase does not yet exist (e.g., for an epic batch).",
+        ),
+    ] = None,
+    phase_milestone: Annotated[
+        str | None,
+        typer.Option(
+            "--phase-milestone",
+            help="Optional milestone summary when creating a new named phase.",
+        ),
+    ] = None,
+    depends_on: Annotated[
+        list[str] | None,
+        typer.Option("--depends-on", "-d", help="Upstream spec ID dependency (repeatable)."),
+    ] = None,
+    criteria: Annotated[
+        list[str] | None,
+        typer.Option("--criteria", "-c", help="Acceptance criterion (repeatable)."),
+    ] = None,
+    start: Annotated[
+        bool,
+        typer.Option(
+            "--start",
+            help="Immediately transition to IN PROGRESS and create specs/<id>-<slug>/ workspace.",
+        ),
+    ] = False,
+    allow_parallel: Annotated[
+        bool,
+        typer.Option(
+            "--allow-parallel",
+            help="Override sequential single-active-spec policy when used with --start.",
+        ),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Register a Day-2 feature (`FEAT-NNN`) or bug fix (`FIX-NNN`) into `roadmap.yaml`."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        res = add_change_spec(
+            paths=paths,
+            config=config,
+            kind=kind,
+            title=title,
+            objective=objective,
+            phase_id=phase,
+            phase_title=phase_title,
+            phase_milestone=phase_milestone,
+            depends_on=depends_on,
+            acceptance_criteria=criteria,
+            start=start,
+            allow_parallel=allow_parallel,
+        )
+    except (ProjectNotInitializedError, ConfigError, RoadmapError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    if as_json:
+        emit_json({"status": "ok", **res.to_dict()})
+        return
+    verb = "Added & started" if start else "Added"
+    console.print(
+        f"[bold green]{verb}[/bold green] [cyan]{res.spec_id}[/cyan] -> [bold]{res.status}[/bold] "
+        f"(phase {res.phase_id}: {res.phase_status})"
+    )
+    if res.spec_dir:
+        console.print(f"  Workspace: {res.spec_dir}")
+    if res.git_message:
+        console.print(f"  Git: {res.git_message}")
+
+
+@roadmap_app.command("sync-hashes")
+def roadmap_sync_hashes(
+    include_active_specs: Annotated[
+        bool,
+        typer.Option(
+            "--include-active-specs",
+            help="Also refresh upstream hashes on PLANNED/IN PROGRESS spec.md and fix.md files.",
+        ),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Re-baseline `roadmap.yaml` upstream hashes after an approved Day-2 doc delta."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        result = sync_roadmap_upstream_hashes(
+            paths, config, include_active_specs=include_active_specs
+        )
+    except (ProjectNotInitializedError, ConfigError, RoadmapError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    if as_json:
+        emit_json({"status": "ok", **result})
+        return
+    console.print(
+        f"[bold green]Synced upstream hashes[/bold green] across {len(result['updated_files'])} file(s)."
+    )
+    for rel in result["updated_files"]:
+        console.print(f"  • Updated {rel}")

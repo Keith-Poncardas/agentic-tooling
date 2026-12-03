@@ -155,6 +155,32 @@ def upgrade_core_assets(
     return report
 
 
+def check_core_upgrade_available(paths: ProjectPaths) -> dict[str, list[str]]:
+    """Read-only check comparing installed bundled core assets against `.agentic/core/`."""
+    manifest = load_manifest(paths)
+    recorded_hashes: dict[str, str] = dict(manifest.get("core_files", {}))
+    bundled_items = iter_bundled_core_files()
+    bundled_rels = {rel for rel, _ in bundled_items}
+
+    added: list[str] = []
+    updated: list[str] = []
+    removed: list[str] = []
+
+    for rel, src in bundled_items:
+        dest = paths.core_dir / rel
+        if not dest.exists():
+            added.append(rel)
+            continue
+        if sha256_file(dest) != sha256_file(src):
+            updated.append(rel)
+
+    for rel in sorted(set(recorded_hashes) - bundled_rels):
+        if (paths.core_dir / rel).exists():
+            removed.append(rel)
+
+    return {"added": added, "updated": updated, "removed": removed}
+
+
 def _prune_empty_core_dirs(directory: Path, stop_at: Path) -> None:
     current = directory
     while current != stop_at and stop_at in current.parents:

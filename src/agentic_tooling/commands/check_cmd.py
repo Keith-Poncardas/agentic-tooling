@@ -22,7 +22,15 @@ def check_command(
         typer.Option(
             "--phase",
             "-p",
-            help="Phase gate to validate (context, grill, db, design, roadmap, spec, plan, implement, verify).",
+            help="Phase gate to validate (context, grill, db, design, roadmap, spec, plan, implement, verify, feature, fix).",
+        ),
+    ] = None,
+    spec: Annotated[
+        str | None,
+        typer.Option(
+            "--spec",
+            "-s",
+            help="Optional spec, fix, or batch ID (e.g., FEAT-001, FIX-001, BATCH-001) to validate approval & ambiguity gates.",
         ),
     ] = None,
     as_json: Annotated[
@@ -37,7 +45,7 @@ def check_command(
     except (ProjectNotInitializedError, ConfigError) as exc:
         fail(str(exc), as_json=as_json)
 
-    report = check_project_state(paths, config, phase=phase)
+    report = check_project_state(paths, config, phase=phase, spec_id=spec)
     if as_json:
         emit_json(report.to_dict())
         raise typer.Exit(code=report.exit_code)
@@ -60,13 +68,22 @@ def approve_command(
     artifact: Annotated[
         str,
         typer.Argument(
-            help="Artifact to approve: project-context, database, design, roadmap, or spec."
+            help="Artifact to approve: project-context, database, design, roadmap, spec, fix, or batch."
         ),
     ],
     spec_id: Annotated[
         str | None,
-        typer.Argument(help="Specification ID (required when artifact is 'spec')."),
+        typer.Argument(
+            help="Target ID (required when artifact is 'spec', 'fix', or 'batch', e.g., FEAT-001, FIX-001, BATCH-001)."
+        ),
     ] = None,
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force",
+            help="Override unresolved Open Questions & Ambiguities gate (not recommended).",
+        ),
+    ] = False,
     as_json: Annotated[
         bool,
         typer.Option("--json", help="Emit structured JSON output."),
@@ -76,7 +93,7 @@ def approve_command(
     try:
         paths = get_project_paths()
         config = load_config(paths.config_file)
-        result = approve_artifact(paths, config, artifact=artifact, spec_id=spec_id)
+        result = approve_artifact(paths, config, artifact=artifact, spec_id=spec_id, force=force)
     except (ProjectNotInitializedError, ConfigError, ArtifactError) as exc:
         fail(str(exc), as_json=as_json)
 

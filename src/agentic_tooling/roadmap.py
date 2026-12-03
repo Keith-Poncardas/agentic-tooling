@@ -9,6 +9,11 @@ from typing import Any
 
 import yaml
 
+from agentic_tooling.frontmatter import (
+    compute_current_upstream_hashes,
+    parse_frontmatter,
+    render_frontmatter,
+)
 from agentic_tooling.git_utils import ensure_spec_branch
 from agentic_tooling.paths import ProjectPaths
 
@@ -19,6 +24,11 @@ VALID_SPEC_STATUSES: tuple[str, ...] = (
     "BLOCKED",
     "SUPERSEDED",
 )
+
+VALID_SPEC_KINDS: tuple[str, ...] = ("spec", "feature", "fix")
+
+_FEAT_ID_RE = re.compile(r"^FEAT-(\d+)$", re.IGNORECASE)
+_FIX_ID_RE = re.compile(r"^FIX-(\d+)$", re.IGNORECASE)
 
 _UNCHECKED_BOX_RE = re.compile(r"^\s*[-*]\s+\[\s\]", re.MULTILINE)
 _CHECKED_BOX_RE = re.compile(r"^\s*[-*]\s+\[[xX]\]", re.MULTILINE)
@@ -68,8 +78,11 @@ def save_roadmap(paths: ProjectPaths, data: dict[str, Any]) -> None:
     paths.roadmap_yaml_file.write_text(
         yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
         encoding="utf-8",
+        newline="\n",
     )
-    paths.roadmap_md_file.write_text(render_roadmap_markdown(data), encoding="utf-8")
+    paths.roadmap_md_file.write_text(
+        render_roadmap_markdown(data), encoding="utf-8", newline="\n"
+    )
 
 
 def validate_roadmap_data(data: dict[str, Any]) -> list[str]:
@@ -106,6 +119,14 @@ def validate_roadmap_data(data: dict[str, Any]) -> list[str]:
 
             if not spec.get("title"):
                 raise RoadmapError(f"Spec '{spec_id}' missing 'title'.")
+            raw_kind = spec.get("kind")
+            if raw_kind is not None:
+                kind = str(raw_kind).strip().lower()
+                if kind not in VALID_SPEC_KINDS:
+                    raise RoadmapError(
+                        f"Spec '{spec_id}' has invalid kind '{raw_kind}'. "
+                        f"Allowed: {', '.join(VALID_SPEC_KINDS)}"
+                    )
             status = str(spec.get("status", "PLANNED")).strip().upper()
             if status not in VALID_SPEC_STATUSES:
                 raise RoadmapError(
@@ -195,6 +216,225 @@ def get_next_eligible_spec(data: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def _spec_kind(spec: dict[str, Any]) -> str:
+    raw = str(spec.get("kind", "") or "").strip().lower()
+    if raw in VALID_SPEC_KINDS:
+        return raw
+    sid = str(spec.get("id", "")).strip().upper()
+    if sid.startswith("FIX-"):
+        return "fix"
+    if sid.startswith("FEAT-"):
+        return "feature"
+    return "spec"
+
+
+def _is_fix_spec(spec: dict[str, Any]) -> bool:
+    return _spec_kind(spec) == "fix"
+
+
+def next_change_id(data: dict[str, Any], kind: str) -> str:
+    """Allocate the next sequential `FEAT-NNN` or `FIX-NNN` identifier."""
+    norm_kind = kind.strip().lower()
+    if norm_kind == "feature":
+        pattern, prefix = _FEAT_ID_RE, "FEAT"
+    elif norm_kind == "fix":
+        pattern, prefix = _FIX_ID_RE, "FIX"
+    else:
+        raise RoadmapError(f"Unsupported change kind '{kind}'. Expected 'feature' or 'fix'.")
+
+    highest = 0
+    for phase in data.get("phases", []):
+        for spec in phase.get("specs", []):
+            match = pattern.match(str(spec.get("id", "")).strip())
+            if match:
+                highest = max(highest, int(match.group(1)))
+    return f"{prefix}-{highest + 1:03d}"
+
+
+def bootstrap_roadmap(paths: ProjectPaths, config: dict[str, Any]) -> dict[str, Any]:
+    """Create a clean initial `roadmap.yaml` structure for brownfield Day-2 usage."""
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    upstream = compute_current_upstream_hashes(paths, config)
+    return {
+        "metadata": {
+            "artifact": "roadmap",
+            "status": "approved",
+            "version": 1,
+            "updated_at": now,
+            "upstream_hashes": upstream,
+        },
+        "phases": [],
+    }
+
+
+def add_change_spec(
+    paths: ProjectPaths,
+    config: dict[str, Any],
+    kind: str,
+    title: str,
+    objective: str = "",
+    phase_id: str | None = None,
+    phase_title: str | None = None,
+    phase_milestone: str | None = None,
+    depends_on: list[str] | None = None,
+    acceptance_criteria: list[str] | None = None,
+    start: bool = False,
+    allow_parallel: bool = False,
+) -> TransitionResult:
+    """Register a Day-2 feature (`FEAT-NNN`) or bug fix (`FIX-NNN`) in `roadmap.yaml`."""
+    norm_kind = kind.strip().lower()
+    if norm_kind not in {"feature", "fix"}:
+        raise RoadmapError(f"Invalid change kind '{kind}'. Choose 'feature' or 'fix'.")
+    clean_title = title.strip()
+    if not clean_title:
+        raise RoadmapError("A non-empty --title is required.")
+
+    if paths.roadmap_yaml_file.is_file():
+        data = load_roadmap(paths)
+        validate_roadmap_data(data)
+    else:
+        data = bootstrap_roadmap(paths, config)
+
+    phases = data.setdefault("phases", [])
+    target_phase: dict[str, Any] | None = None
+    if phase_id:
+        clean_phase_id = phase_id.strip()
+        for phase in phases:
+            if str(phase.get("id", "")).strip() == clean_phase_id:
+                target_phase = phase
+                break
+        if target_phase is None:
+            clean_phase_title = (phase_title or "").strip()
+            if not clean_phase_title:
+                raise RoadmapError(
+                    f"Phase '{clean_phase_id}' not found in roadmap. "
+                    "Pass --phase-title to create a new named phase."
+                )
+            target_phase = {
+                "id": clean_phase_id,
+                "title": clean_phase_title,
+                "milestone": (phase_milestone or "").strip()
+                or f"Deliver {clean_phase_title} specifications.",
+                "status": "PLANNED",
+                "specs": [],
+            }
+            phases.append(target_phase)
+    else:
+        default_id = "FEATURES" if norm_kind == "feature" else "FIXES"
+        default_title = (
+            "Post-MVP Features & Enhancements"
+            if norm_kind == "feature"
+            else "Bug Fixes & Maintenance"
+        )
+        default_milestone = (
+            "Incremental context-anchored product features."
+            if norm_kind == "feature"
+            else "Verified bug fixes and regression safeguards."
+        )
+        for phase in phases:
+            if str(phase.get("id", "")).strip() == default_id:
+                target_phase = phase
+                break
+        if target_phase is None:
+            target_phase = {
+                "id": default_id,
+                "title": default_title,
+                "milestone": default_milestone,
+                "status": "PLANNED",
+                "specs": [],
+            }
+            phases.append(target_phase)
+
+    spec_id = next_change_id(data, norm_kind)
+    slug = _slugify(clean_title)
+    clean_deps = [d.strip() for d in (depends_on or []) if d.strip()]
+    clean_criteria = [c.strip() for c in (acceptance_criteria or []) if c.strip()]
+
+    entry: dict[str, Any] = {
+        "id": spec_id,
+        "kind": norm_kind,
+        "slug": slug,
+        "title": clean_title,
+        "objective": objective.strip() or clean_title,
+        "depends_on": clean_deps,
+        "status": "PLANNED",
+    }
+    if clean_criteria:
+        entry["acceptance_criteria"] = clean_criteria
+
+    target_phase.setdefault("specs", []).append(entry)
+    save_roadmap(paths, data)
+
+    if start:
+        return start_spec(
+            paths,
+            config,
+            spec_id=spec_id,
+            allow_parallel=allow_parallel,
+        )
+
+    return TransitionResult(
+        spec_id=spec_id,
+        status=entry["status"],
+        phase_id=str(target_phase["id"]),
+        phase_status=str(target_phase["status"]),
+    )
+
+
+def sync_roadmap_upstream_hashes(
+    paths: ProjectPaths,
+    config: dict[str, Any],
+    include_active_specs: bool = False,
+) -> dict[str, Any]:
+    """Re-baseline `roadmap.yaml` (and optionally active specs) to current upstream doc hashes."""
+    data = load_roadmap(paths)
+    validate_roadmap_data(data)
+
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    upstream = compute_current_upstream_hashes(paths, config)
+    meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+    meta.setdefault("artifact", "roadmap")
+    meta.setdefault("status", "approved")
+    meta.setdefault("version", 1)
+    meta["updated_at"] = now
+    meta["upstream_hashes"] = upstream
+    data["metadata"] = meta
+
+    save_roadmap(paths, data)
+    updated_files = [paths.roadmap_yaml_file.relative_to(paths.root).as_posix()]
+
+    if include_active_specs:
+        for phase in data.get("phases", []):
+            for spec in phase.get("specs", []):
+                status = str(spec.get("status", "PLANNED")).upper()
+                if status in {"IMPLEMENTED", "SUPERSEDED"}:
+                    continue
+                sid = str(spec["id"])
+                spec_dir = paths.find_spec_dir(sid)
+                if spec_dir is None:
+                    continue
+                for filename in ("spec.md", "fix.md"):
+                    doc_path = spec_dir / filename
+                    if not doc_path.is_file():
+                        continue
+                    doc_meta, body = parse_frontmatter(doc_path.read_text(encoding="utf-8"))
+                    if not doc_meta:
+                        continue
+                    doc_meta["updated_at"] = now
+                    if upstream:
+                        doc_meta["upstream_hashes"] = upstream
+                    doc_path.write_text(
+                        render_frontmatter(doc_meta, body), encoding="utf-8", newline="\n"
+                    )
+                    updated_files.append(doc_path.relative_to(paths.root).as_posix())
+
+    return {
+        "updated_files": updated_files,
+        "upstream_hashes": upstream,
+        "updated_at": now,
+    }
+
+
 def start_spec(
     paths: ProjectPaths,
     config: dict[str, Any],
@@ -216,14 +456,17 @@ def start_spec(
     if current_status == "SUPERSEDED":
         raise RoadmapError(f"Spec '{spec_id}' is SUPERSEDED and cannot be started.")
 
+    is_fix = _is_fix_spec(spec)
     parallel_allowed = allow_parallel or bool(
         config.get("workflow", {}).get("roadmap", {}).get("allow_parallel_specs", False)
     )
-    if not parallel_allowed and not force:
+    if not is_fix and not parallel_allowed and not force:
         in_progress = [
             sid
             for sid, (_, s) in index.items()
-            if sid != spec_id and str(s.get("status", "")).upper() == "IN PROGRESS"
+            if sid != spec_id
+            and not _is_fix_spec(s)
+            and str(s.get("status", "")).upper() == "IN PROGRESS"
         ]
         if in_progress:
             raise RoadmapError(
@@ -256,7 +499,13 @@ def start_spec(
     git_message: str | None = None
     git_cfg = config.get("workflow", {}).get("git", {})
     if bool(git_cfg.get("branch_per_spec", False)):
-        prefix = str(git_cfg.get("branch_prefix", "spec/"))
+        kind = _spec_kind(spec)
+        if kind == "fix":
+            prefix = str(git_cfg.get("fix_branch_prefix", "fix/"))
+        elif kind == "feature":
+            prefix = str(git_cfg.get("feature_branch_prefix", "feat/"))
+        else:
+            prefix = str(git_cfg.get("branch_prefix", "spec/"))
         git_res = ensure_spec_branch(paths.root, f"{prefix}{spec_id}-{slug}")
         git_message = git_res.message
 
@@ -414,7 +663,9 @@ def render_roadmap_markdown(data: dict[str, Any]) -> str:
         lines.append("")
         for spec in phase.get("specs", []):
             st = str(spec.get("status", "PLANNED")).upper()
-            lines.append(f"#### `[{st}]` {spec['id']}: {spec['title']}")
+            kind = _spec_kind(spec)
+            badge = f" `[{kind.upper()}]`" if kind in {"feature", "fix"} else ""
+            lines.append(f"#### `[{st}]`{badge} {spec['id']}: {spec['title']}")
             if spec.get("objective"):
                 lines.append(f"- **Objective:** {spec['objective']}")
             deps = spec.get("depends_on") or []

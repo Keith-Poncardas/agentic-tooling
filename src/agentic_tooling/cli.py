@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 
 from agentic_tooling import __version__
+from agentic_tooling.commands.brief_cmd import brief_command
 from agentic_tooling.commands.check_cmd import approve_command, check_command, status_command
 from agentic_tooling.commands.config_cmd import config_app
 from agentic_tooling.commands.init_cmd import init_command
@@ -50,6 +51,7 @@ app.command("init")(init_command)
 app.command("sync")(sync_command)
 app.command("upgrade")(upgrade_command)
 app.command("status")(status_command)
+app.command("brief")(brief_command)
 app.command("check")(check_command)
 app.command("approve")(approve_command)
 app.command("verify")(verify_command)

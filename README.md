@@ -4,6 +4,8 @@
 
 `agentic-tooling` (`atool`) eliminates the repetitive work of setting up agent rules, skills, project contexts, memory files, and SDD workflows across repositories. Initialize once with `atool init`, configure `.agentic/config.yaml`, and execute a disciplined 6-phase workflow inside your favorite AI coding agent—with **zero LLM API keys** and **zero Bash/PowerShell script duplication**.
 
+### Day-1 Workflow (0 → 1 Build: Initial 6-Phase SDD)
+
 ```mermaid
 flowchart LR
     P1["1. atool init / sync"] --> P2["2. /agentic-context"]
@@ -12,9 +14,59 @@ flowchart LR
     P3 --> P4B["4b. /agentic-design (or skip)"]
     P4A --> P5["5. /agentic-roadmap"]
     P4B --> P5
-    P5 --> P6["6. /agentic-spec -> plan -> implement -> verify"]
-    P6 -->|"atool roadmap complete"| P5
+    P5 --> P6["6. /agentic-spec -> /agentic-plan -> /agentic-implement -> /agentic-verify"]
+    P6 -->|"atool roadmap complete (repeat next spec)"| P5
 ```
+
+### Day-2 Workflow (1 → N: Future Features & Bug Fixes Loop)
+
+Once your project is built or in progress, use `/agentic-feature` and `/agentic-fix` instead of re-running Phases 2–5. Even if your prompt is **raw or vague**, Day-2 follows the exact same zero-ambiguity discipline as Day-1: **Sanitize & Draft (zero coding) → `/agentic-grill <ID>` → Hard CLI Approval Gate → `/agentic-implement` → `/agentic-verify`**:
+
+```mermaid
+flowchart TD
+    Start["Day-2 Vague Request in AI Agent"] --> Choice{"Feature or Bug Fix?"}
+
+    Choice -->|"/agentic-feature (vague idea or batch)"| FSanitize["1. Sanitize & Draft Only (No Coding): atool brief + Impact Scan -> draft + Open Questions"]
+    FSanitize --> FKind{"Single or Batch?"}
+
+    FKind -->|"Single (FEAT-NNN draft)"| FGrill["2. /agentic-grill FEAT-NNN -> Clear ALL Open Questions -> atool approve spec FEAT-NNN"]
+    FGrill --> FTier{"Tier 1 or Tier 2?"}
+    FTier -->|"Tier 1: Small / Medium"| FImpl["3. /agentic-implement FEAT-NNN (embedded tasks)"]
+    FTier -->|"Tier 2: Large Feature"| FPlan["3a. /agentic-plan FEAT-NNN -> 3b. /agentic-implement FEAT-NNN"]
+    FImpl --> FVerify["4. /agentic-verify FEAT-NNN -> Sign-off -> atool roadmap complete"]
+    FPlan --> FVerify
+
+    FKind -->|"Batch / Epic (BATCH-NNN draft)"| FBGrill["2. /agentic-grill BATCH-NNN -> Approve -> Queue FEAT-001..N (PLANNED)"]
+    FBGrill -->|"Loop 1 spec at a time"| FNext["/agentic-feature FEAT-NNN"]
+    FNext --> FGrill
+
+    FVerify -.->|"Next queued FEAT or new Day-2 request"| Start
+
+    Choice -->|"/agentic-fix (vague bug or QA list)"| XSanitize["1. Sanitize & Diagnose Only (No Coding): atool brief + Root-Cause Scan -> draft + Open Questions"]
+    XSanitize --> XKind{"Single or Batch?"}
+
+    XKind -->|"Single (FIX-NNN draft, Hotfix Bypass)"| XGrill["2. /agentic-grill FIX-NNN (or direct approve if 0 Open Qs) -> atool approve fix FIX-NNN"]
+    XGrill --> XImpl["3. /agentic-implement FIX-NNN (Surgical Patch + Regression Test)"]
+    XImpl --> XVerify["4. /agentic-verify FIX-NNN -> Sign-off -> complete + memory add lessons"]
+
+    XKind -->|"Batch QA Bugs (BATCH-NNN draft)"| XBGrill["2. /agentic-grill BATCH-NNN -> Approve -> Queue FIX-001..N (PLANNED)"]
+    XBGrill -->|"Loop 1 fix at a time"| XNext["/agentic-fix FIX-NNN"]
+    XNext --> XGrill
+
+    XVerify -.->|"Next queued FIX or return to active feature"| Start
+```
+
+#### Day-2 Command Loop Cheat Sheet
+
+| Scenario | Exact Command Sequence (Loop) |
+|---|---|
+| **Small / Medium Feature (Tier 1)** | `/agentic-feature <vague idea>` *(draft only)* → `/agentic-grill FEAT-NNN` *(clear ambiguities & approve)* → `/agentic-implement FEAT-NNN` → `/agentic-verify FEAT-NNN` |
+| **Large Feature (Tier 2)** | `/agentic-feature <vague big idea>` *(draft only)* → `/agentic-grill FEAT-NNN` *(approve + surgical doc sync)* → `/agentic-plan FEAT-NNN` → `/agentic-implement FEAT-NNN` → `/agentic-verify FEAT-NNN` |
+| **Multiple Features / Epic (Tier 3)** | `/agentic-feature <list of features or epic>` *(writes `BATCH-NNN` draft)* → `/agentic-grill BATCH-NNN` *(approves & queues `FEAT-001..N`)* → repeat `/agentic-feature FEAT-001` → `/agentic-grill FEAT-001` → `/agentic-implement` → `/agentic-verify` one by one |
+| **Single Bug Fix (Mode A)** | `/agentic-fix <vague bug>` *(diagnoses & writes `fix.md` draft)* → `/agentic-grill FIX-NNN` *(or direct approve if 0 open questions)* → `/agentic-implement FIX-NNN` → `/agentic-verify FIX-NNN` *(+ auto memory lesson)* |
+| **Batch QA Bugs (Mode B)** | `/agentic-fix <list of bugs>` *(writes `BATCH-NNN` draft grouped by root cause)* → `/agentic-grill BATCH-NNN` *(approves & queues `FIX-001..N`)* → repeat `/agentic-fix FIX-001` → `/agentic-grill FIX-001` → `/agentic-implement FIX-001` → `/agentic-verify FIX-001` one by one |
+
+> **Hard Ambiguity Gate:** `atool approve spec|fix|batch <ID>` deterministically rejects approval if any unchecked `- [ ]` item remains under `## Open Questions & Ambiguities`, and `atool check --phase implement --spec <ID>` blocks coding until `status: approved`. If a prompt is already crystal-clear (0 open questions), you can confirm immediate approval after reviewing the sanitized draft and jump straight to `/agentic-implement <ID>` (or `/agentic-plan <ID>`).
 
 ---
 
@@ -23,7 +75,8 @@ flowchart LR
 - **One-Command Greenfield & Brownfield Setup:** `atool init <dir>` or `atool init --here` scaffolds `.agentic/`, `docs/`, `specs/`, and auto-detects project test/lint/build commands (`pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml`).
 - **Multi-Agent Adapter Compiler (`atool sync`):** Write skills and rules once in `.agentic/core/` + `.agentic/custom/` and compile them natively for **Antigravity**, **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini CLI**, and **agent-neutral `AGENTS.md`** simultaneously.
 - **Brownfield-Safe Root Files & Upgrades:** Shared root files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`) use `<!-- ATOOL:BEGIN --> ... <!-- ATOOL:END -->` marker blocks, while `atool upgrade` tracks `.agentic/core/` via SHA-256 hashes in `.agentic/manifest.json` so your customizations are never silently overwritten.
-- **Deterministic Gates & Drift Detection:** Standardized YAML frontmatter (`status`, `version`, `upstream_hashes`) + `atool check --json` catch unapproved prerequisites and stale downstream artifacts immediately.
+- **Deterministic Gates, Ambiguity Lock & Drift Detection:** Standardized YAML frontmatter (`status`, `version`, `upstream_hashes`), `atool check --spec <ID> --json`, and `atool approve` catch unapproved prerequisites, unresolved `Open Questions & Ambiguities`, and stale downstream artifacts immediately (skipping historical `IMPLEMENTED`/`SUPERSEDED` specs).
+- **Day-2 Features & Bug Fixes (`/agentic-feature`, `/agentic-fix`, `/agentic-grill <ID>`):** Strictly separates **Sanitize & Draft** (zero coding) from **Rigorous Grilling & Approval** and **Execution**—backed by `atool brief --json`, `BATCH-NNN` intake briefs, hotfix sequential-lock bypass, and `atool roadmap add|sync-hashes`.
 - **Living Development Roadmap:** Machine-readable `docs/roadmap/roadmap.yaml` with DAG validation, sequential locking, automatic phase rollups, and auto-rendered `docs/roadmap/ROADMAP.md`.
 - **Pluggable UI/UX Design Skills & Custom Design Context:** Supports built-in `/agentic-design`, importing external/team design skills via `atool skill import <path> --set-design`, delegating to already-installed global agent skills (`--design-skill frontend-design`), and ingesting custom references dropped into `docs/design/references/`—or skipping cleanly with `--no-design` for UI-free apps.
 - **Git-Tracked Memory System:** Structured Markdown files under `.agentic/memory/` (`decisions.md`, `conventions.md`, `glossary.md`, `lessons-learned.md`) with `atool memory add|list`.
@@ -96,14 +149,28 @@ atool init --here --agent antigravity,claude,cursor
 | Phase | Slash Command | What Happens |
 |---|---|---|
 | **Phase 2** | `/agentic-context` | Captures raw vision (inline or file) into immutable `docs/context/raw-requirements.md` and drafts `docs/context/project-context.md`. |
-| **Phase 3** | `/agentic-grill` | Critically grills ambiguities, refines `project-context.md`, and runs `atool approve project-context` once you approve. |
+| **Phase 3 / Day-2** | `/agentic-grill` | Critically grills ambiguities and stamps approval on `project-context.md`, `FEAT-NNN`, `FIX-NNN`, or `BATCH-NNN` (queuing approved batches into `roadmap.yaml`). |
 | **Phase 4a** | `/agentic-db` | Designs a paradigm-adaptive Mermaid ERD (`docs/database/erd.md`) + `docs/database/architecture.md` (or marks `not-applicable` for DB-free apps). |
 | **Phase 4b** | `/agentic-design` | Builds `docs/design/design-system.md` (+ optional `tokens.json`), ingesting `docs/design/references/` and any configured `workflow.design.preferred_skill` (or marks `not-applicable` for UI-free apps). |
 | **Phase 5** | `/agentic-roadmap` | Builds a dependency-ordered `docs/roadmap/roadmap.yaml`, validates DAG order, and renders `docs/roadmap/ROADMAP.md`. |
 | **Phase 6a** | `/agentic-spec` | Starts the next roadmap spec (`atool roadmap start`), drafts `specs/<id>-<slug>/spec.md`, and approves it. |
 | **Phase 6b** | `/agentic-plan` | Generates `plan.md` and ordered `tasks.md` for the active specification. |
-| **Phase 6c** | `/agentic-implement` | Implements `tasks.md` sequentially with tests and conventions. |
-| **Phase 6d** | `/agentic-verify` | Audits acceptance criteria into `verification.md`, runs `atool verify`, and stamps `IMPLEMENTED` via `atool roadmap complete` after your confirmation. |
+| **Phase 6c / Day-2** | `/agentic-implement` | Implements an approved `tasks.md` (Full-SDD), Fast-Track `spec.md`, or surgical `fix.md` (hard-gated on `status: approved` + 0 open ambiguities). |
+| **Phase 6d / Day-2** | `/agentic-verify` | Audits acceptance/regression criteria into `verification.md`, runs `atool verify`, stamps `IMPLEMENTED`, and logs bug-fix lessons to memory. |
+| **Day-2 Intake** | `/agentic-feature` | **Sanitize & Draft only (zero coding):** runs `atool brief --json` + impact scan and creates a `FEAT-NNN` or `BATCH-NNN` draft with explicit `Open Questions` for `/agentic-grill`. |
+| **Day-2 Intake** | `/agentic-fix` | **Diagnose & Draft only (zero coding):** isolates root cause and creates a `FIX-NNN` (with hotfix bypass) or `BATCH-NNN` draft with explicit `Open Questions` for `/agentic-grill`. |
+
+### 3. Synchronizing Existing Projects After Updating `atool`
+
+Already initialized a repo with an older version of `atool`? Update the CLI, then run **one command** inside your project to pull new core skills/templates/rules, non-destructively add new `.agentic/config.yaml` defaults, and recompile all enabled IDE/agent slash commands:
+
+```bash
+atool upgrade
+# Equivalent shortcut:
+atool sync --upgrade
+```
+
+*(If you run plain `atool sync` on a project whose `.agentic/core/` is behind your installed `atool` version, it will automatically alert you with a tip to run `atool upgrade`.)*
 
 ---
 
@@ -123,13 +190,14 @@ atool init --here --agent antigravity,claude,cursor
 ## Key `atool` CLI Commands
 
 - `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--no-git]` — Scaffold & configure a project
-- `atool sync` — Recompile `.agentic/core/` + `.agentic/custom/` into enabled agent adapters
-- `atool upgrade [--force]` — Safely upgrade `.agentic/core/` without overwriting local edits
+- `atool sync [--upgrade] [--force]` — Recompile `.agentic/core/` + `.agentic/custom/` into enabled agent adapters (detects outdated core assets; `--upgrade` upgrades first)
+- `atool upgrade [--force]` — Safely upgrade `.agentic/core/`, non-destructively migrate missing config defaults, and re-sync all adapters
 - `atool status [--json]` — View artifact approvals, drift warnings, and roadmap progress
-- `atool check [--phase <name>] [--json]` — Deterministic gate & SHA-256 drift validator (`0` ok, `2` warn/drift, `1` error)
-- `atool approve <project-context|database|design|roadmap|spec> [spec-id]` — Explicitly approve an artifact
+- `atool brief [--json]` — Emit a deterministic project context manifest (canonical docs, roadmap, memory, and drift) for Day-2 changes
+- `atool check [--phase <name>] [--spec <id>] [--json]` — Deterministic gate, spec/fix ambiguity check & SHA-256 drift validator (`0` ok, `2` warn/drift, `1` error)
+- `atool approve <project-context|database|design|roadmap|spec|fix|batch> [id] [--force]` — Explicitly approve an artifact (rejects if unchecked `Open Questions` remain unless `--force`)
 - `atool config show|get|set` — Inspect or update `.agentic/config.yaml`
-- `atool roadmap validate|render|next|start|block|supersede|complete` — Manage `roadmap.yaml` & `ROADMAP.md`
+- `atool roadmap validate|render|next|add|start|block|supersede|complete|sync-hashes` — Manage `roadmap.yaml`, Day-2 changes, and `ROADMAP.md`
 - `atool verify [spec-id] [--json]` — Execute configured `test`, `lint`, `typecheck`, `build` commands
 - `atool memory add|list` — Manage `.agentic/memory/` entries
 - `atool skill new|import|list` — Create or import custom/design skills into `.agentic/custom/skills/` and sync across all agents

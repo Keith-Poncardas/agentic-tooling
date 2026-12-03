@@ -74,6 +74,8 @@ def default_config(
             "git": {
                 "branch_per_spec": branch_per_spec,
                 "branch_prefix": "spec/",
+                "feature_branch_prefix": "feat/",
+                "fix_branch_prefix": "fix/",
             },
         },
         "commands": cmds,
@@ -134,6 +136,16 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
     merged["workflow"]["git"]["branch_per_spec"] = bool(
         merged["workflow"]["git"].get("branch_per_spec", False)
     )
+    merged["workflow"]["git"]["branch_prefix"] = (
+        str(merged["workflow"]["git"].get("branch_prefix", "spec/") or "spec/").strip() or "spec/"
+    )
+    merged["workflow"]["git"]["feature_branch_prefix"] = (
+        str(merged["workflow"]["git"].get("feature_branch_prefix", "feat/") or "feat/").strip()
+        or "feat/"
+    )
+    merged["workflow"]["git"]["fix_branch_prefix"] = (
+        str(merged["workflow"]["git"].get("fix_branch_prefix", "fix/") or "fix/").strip() or "fix/"
+    )
     return merged
 
 
@@ -154,8 +166,40 @@ def save_config(config_path: Path, data: dict[str, Any]) -> dict[str, Any]:
         "# Edit safely — preserved across 'atool upgrade'. Run 'atool sync' after changing agents.\n\n"
     )
     rendered = yaml.safe_dump(validated, sort_keys=False, allow_unicode=True)
-    config_path.write_text(header + rendered, encoding="utf-8")
+    config_path.write_text(header + rendered, encoding="utf-8", newline="\n")
     return validated
+
+
+def migrate_config_file(config_path: Path) -> tuple[dict[str, Any], list[str]]:
+    """Non-destructively add newly introduced default keys to `.agentic/config.yaml`."""
+    if not config_path.is_file():
+        raise ConfigError(f"Configuration file not found: {config_path}")
+    raw = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        raise ConfigError("Configuration root must be a YAML mapping.")
+
+    validated = validate_config(raw)
+    added_keys = _find_missing_dotted_keys(raw, validated)
+    if added_keys:
+        save_config(config_path, validated)
+    return validated, added_keys
+
+
+def _find_missing_dotted_keys(
+    existing: dict[str, Any],
+    target: dict[str, Any],
+    prefix: str = "",
+) -> list[str]:
+    missing: list[str] = []
+    for key, val in target.items():
+        dotted = f"{prefix}.{key}" if prefix else key
+        if key not in existing:
+            missing.append(dotted)
+        elif isinstance(val, dict) and isinstance(existing.get(key), dict):
+            missing.extend(_find_missing_dotted_keys(existing[key], val, prefix=dotted))
+    return missing
 
 
 def get_config_value(data: dict[str, Any], dotted_key: str) -> Any:

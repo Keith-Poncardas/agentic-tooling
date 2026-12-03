@@ -105,3 +105,40 @@ Execute **one specification at a time**:
    - Audits every acceptance criterion into `verification.md` with concrete code/test evidence.
    - Runs `atool verify <spec-id> --json` across configured `test`, `lint`, `typecheck`, and `build` commands.
    - After your explicit confirmation, runs `atool roadmap complete <spec-id>`, stamping `IMPLEMENTED`, rolling up the phase status, and regenerating `docs/roadmap/ROADMAP.md`.
+
+---
+
+## Day-2 Changes — Sanitize → `/agentic-grill <ID>` → Hard Gate → Execute
+
+Once your MVP is underway or shipped, you do not need to re-run Phases 2–5—yet vague prompts are still rigorously sanitized before any code is written.
+
+### New Features & Enhancements (`/agentic-feature`)
+
+```text
+# Single vague feature
+/agentic-feature Add 24-hour disappearing Stories like Facebook
+
+# Or multiple vague features / epic in one prompt (auto-creates BATCH-NNN draft)
+/agentic-feature Add Stories, Post Bookmarks, and a Notification Bell
+```
+
+1. **Sanitize & Draft Only (zero coding):** Runs `atool brief --json` and `atool check --phase feature --json`, reads canonical docs + codebase, preserves your verbatim raw prompt, and writes a sanitized `status: draft` artifact (`specs/FEAT-NNN-<slug>/spec.md` for single features, or `docs/changes/BATCH-NNN-<slug>.md` for 2+ features / epics) with explicit `## Open Questions & Ambiguities` (`- [ ]`).
+2. **Rigorous Grill & Hard Approval Gate (`/agentic-grill <FEAT-NNN | BATCH-NNN>`):** Interrogates every open ambiguity round-by-round, updates the draft directly, applies any confirmed surgical Context/DB/Design deltas (`atool approve` + `atool roadmap sync-hashes`), and stamps `atool approve spec FEAT-NNN` or `atool approve batch BATCH-NNN` (which deterministically rejects approval if any `- [ ]` open question remains). For approved batches, deterministically queues clean `FEAT-001..N` entries into `roadmap.yaml`.
+3. **Execute & Verify:**
+   - **Tier 1 (Small / Medium Fast-Track):** `/agentic-implement FEAT-NNN` (follows embedded tasks in approved `spec.md`) → `/agentic-verify FEAT-NNN`.
+   - **Tier 2 (Large Feature):** `/agentic-plan FEAT-NNN` → `/agentic-implement FEAT-NNN` → `/agentic-verify FEAT-NNN`.
+   - **Zero-Ambiguity Shortcut:** If the sanitized draft already has 0 open questions, confirm immediate approval and proceed directly to `/agentic-implement` or `/agentic-plan`.
+
+### Bug Fixes & Regressions (`/agentic-fix`)
+
+```text
+# Single vague bug
+/agentic-fix Uploading a big photo sometimes fails with a 500 error
+
+# Or batch QA bug list (auto-creates BATCH-NNN draft grouped by root cause)
+/agentic-fix Fix 500 on >5MB upload, dark mode flicker on reload, and broken mobile menu scroll
+```
+
+1. **Diagnose & Draft Only (zero coding):** Runs `atool brief --json` + `atool check --phase fix --json`, inspects actual code/tests/logs to isolate root cause, and writes `specs/FIX-NNN-<slug>/fix.md` (`status: draft`, hotfix sequential-lock bypass) or `docs/changes/BATCH-NNN-<slug>.md` with Verbatim Raw Report, Root Cause Analysis, Surgical Fix Plan, Regression Test Plan, and `## Open Questions & Ambiguities`.
+2. **Grill & Approve (`/agentic-grill <FIX-NNN | BATCH-NNN>`):** Resolves every open question and stamps `atool approve fix FIX-NNN` (or `atool approve batch BATCH-NNN` + queues `FIX-001..N`). If 0 open questions exist, confirm immediate approval right away.
+3. **Surgical Patch, Regression Test & Memory Lesson:** Run `/agentic-implement FIX-NNN` (hard-gated on `status: approved`), then `/agentic-verify FIX-NNN` (runs `atool verify`, writes `verification.md`, stamps `IMPLEMENTED` after sign-off, and records the root-cause takeaway via `atool memory add lessons`).

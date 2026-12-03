@@ -16,9 +16,15 @@ from agentic_tooling import EXIT_ERROR, EXIT_OK, EXIT_WARN
 from agentic_tooling.paths import ProjectPaths
 
 _FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
+_OPEN_QUESTIONS_HEADING_RE = re.compile(
+    r"^(#{2,3})\s+.*open questions.*$", re.IGNORECASE | re.MULTILINE
+)
+_ANY_HEADING_RE = re.compile(r"^(#{1,6})\s+", re.MULTILINE)
+_UNCHECKED_ITEM_RE = re.compile(r"^\s*[-*]\s+\[\s\]\s+(.+?)\s*$", re.MULTILINE)
 
 VALID_STATUSES = {"draft", "approved", "not-applicable"}
-VALID_ARTIFACTS = {"project-context", "database", "design", "roadmap", "spec"}
+VALID_ARTIFACTS = {"project-context", "database", "design", "roadmap", "spec", "fix", "batch"}
+_TERMINAL_SPEC_STATUSES = {"IMPLEMENTED", "SUPERSEDED"}
 
 
 class ArtifactError(ValueError):
@@ -163,6 +169,23 @@ def compute_payload_hash(payload: Any) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def find_unresolved_ambiguities(body: str) -> list[str]:
+    """Return unchecked `- [ ]` items inside any `## Open Questions ...` section of `body`."""
+    unresolved: list[str] = []
+    for match in _OPEN_QUESTIONS_HEADING_RE.finditer(body):
+        section_level = len(match.group(1))
+        start = match.end()
+        end = len(body)
+        for next_heading in _ANY_HEADING_RE.finditer(body, pos=start):
+            if len(next_heading.group(1)) <= section_level:
+                end = next_heading.start()
+                break
+        section_text = body[start:end]
+        for item_match in _UNCHECKED_ITEM_RE.finditer(section_text):
+            unresolved.append(item_match.group(1).strip())
+    return unresolved
+
+
 def read_markdown_artifact(path: Path, name: str) -> ArtifactState:
     """Inspect a Markdown artifact with YAML frontmatter."""
     rel = path.as_posix()
@@ -209,6 +232,7 @@ def check_project_state(
     paths: ProjectPaths,
     config: dict[str, Any],
     phase: str | None = None,
+    spec_id: str | None = None,
 ) -> CheckReport:
     """Evaluate artifact approvals and upstream SHA-256 hash drift across phases."""
     findings: list[CheckFinding] = []
@@ -266,24 +290,70 @@ def check_project_state(
         findings.append(CheckFinding("error", "roadmap", "invalid_yaml", str(exc)))
     artifacts["roadmap"] = roadmap_state
 
+    roadmap_spec_statuses = _load_roadmap_spec_statuses(paths)
+    known_spec_ids = set(roadmap_spec_statuses)
+
     if paths.specs_dir.is_dir():
         for spec_folder in sorted(paths.specs_dir.iterdir()):
+            if not spec_folder.is_dir():
+                continue
             spec_md = spec_folder / "spec.md"
-            if spec_folder.is_dir() and spec_md.is_file():
+            fix_md = spec_folder / "fix.md"
+            if spec_md.is_file():
+                target_file = spec_md
                 key = f"spec:{spec_folder.name}"
-                try:
-                    spec_state = read_markdown_artifact(spec_md, key)
-                except (ArtifactError, yaml.YAMLError) as exc:
-                    spec_state = ArtifactState(name=key, path=spec_md.as_posix(), exists=True)
-                    findings.append(CheckFinding("error", key, "invalid_frontmatter", str(exc)))
-                artifacts[key] = spec_state
+            elif fix_md.is_file():
+                target_file = fix_md
+                key = f"fix:{spec_folder.name}"
+            else:
+                continue
+            try:
+                spec_state = read_markdown_artifact(target_file, key)
+            except (ArtifactError, yaml.YAMLError) as exc:
+                spec_state = ArtifactState(name=key, path=target_file.as_posix(), exists=True)
+                findings.append(CheckFinding("error", key, "invalid_frontmatter", str(exc)))
+            artifacts[key] = spec_state
+
+    if paths.changes_dir.is_dir():
+        for batch_file in sorted(paths.changes_dir.glob("*.md")):
+            key = f"batch:{batch_file.stem}"
+            try:
+                batch_state = read_markdown_artifact(batch_file, key)
+            except (ArtifactError, yaml.YAMLError) as exc:
+                batch_state = ArtifactState(name=key, path=batch_file.as_posix(), exists=True)
+                findings.append(CheckFinding("error", key, "invalid_frontmatter", str(exc)))
+            artifacts[key] = batch_state
 
     db_active = db_enabled and db_state.status != "not-applicable"
     design_active = design_enabled and design_state.status != "not-applicable"
 
     # Prerequisite & gate evaluation per requested phase
     if norm_phase in {"context", "grill"}:
-        if not ctx_state.exists:
+        if norm_phase == "grill" and spec_id:
+            target_path, target_label = _resolve_target_change_doc(paths, spec_id)
+            if target_path is None:
+                findings.append(
+                    CheckFinding(
+                        "warn",
+                        spec_id,
+                        "missing_artifact",
+                        f"Draft document for '{spec_id}' not found in specs/ or docs/changes/. "
+                        "Run /agentic-feature or /agentic-fix first.",
+                    )
+                )
+            else:
+                _meta, body = parse_frontmatter(target_path.read_text(encoding="utf-8"))
+                unresolved = find_unresolved_ambiguities(body)
+                if unresolved:
+                    findings.append(
+                        CheckFinding(
+                            "info",
+                            f"{target_label}:{spec_id}",
+                            "open_ambiguities",
+                            f"{len(unresolved)} unresolved item(s) under 'Open Questions & Ambiguities' ready for grilling.",
+                        )
+                    )
+        elif not ctx_state.exists:
             findings.append(
                 CheckFinding(
                     "warn",
@@ -316,11 +386,26 @@ def check_project_state(
                 _check_upstream_hash(roadmap_state, "database", db_state, findings)
             if design_active and design_state.exists:
                 _check_upstream_hash(roadmap_state, "design", design_state, findings)
-    elif norm_phase in {"spec", "plan", "implement", "verify"}:
+    elif norm_phase in {"feature", "fix"}:
         _require_approved(ctx_state, findings, label="Project Context (Phase 3)")
-        if db_active:
+        if db_active and db_state.exists:
             _require_approved(db_state, findings, label="Database Architecture (Phase 4a)")
-        if design_active:
+            _check_upstream_hash(db_state, "project_context", ctx_state, findings)
+        if design_active and design_state.exists:
+            _require_approved(design_state, findings, label="Design System (Phase 4b)")
+            _check_upstream_hash(design_state, "project_context", ctx_state, findings)
+        if roadmap_state.exists:
+            _check_upstream_hash(roadmap_state, "project_context", ctx_state, findings)
+            if db_active and db_state.exists:
+                _check_upstream_hash(roadmap_state, "database", db_state, findings)
+            if design_active and design_state.exists:
+                _check_upstream_hash(roadmap_state, "design", design_state, findings)
+    elif norm_phase in {"spec", "plan", "implement", "verify"}:
+        is_day2_spec = bool(spec_id and spec_id.strip().upper().startswith(("FEAT-", "FIX-")))
+        _require_approved(ctx_state, findings, label="Project Context (Phase 3)")
+        if db_active and (not is_day2_spec or db_state.exists):
+            _require_approved(db_state, findings, label="Database Architecture (Phase 4a)")
+        if design_active and (not is_day2_spec or design_state.exists):
             _require_approved(design_state, findings, label="Design System (Phase 4b)")
         _require_approved(roadmap_state, findings, label="Development Roadmap (Phase 5)")
         if db_active and db_state.exists:
@@ -333,6 +418,8 @@ def check_project_state(
                 _check_upstream_hash(roadmap_state, "database", db_state, findings)
             if design_active and design_state.exists:
                 _check_upstream_hash(roadmap_state, "design", design_state, findings)
+        if norm_phase in {"plan", "implement", "verify"} and spec_id:
+            _check_spec_readiness_gate(paths, spec_id, findings)
     else:
         # Full project check across all existing artifacts
         if ctx_state.exists and ctx_state.status != "approved":
@@ -382,7 +469,11 @@ def check_project_state(
             if design_active and design_state.exists:
                 _check_upstream_hash(roadmap_state, "design", design_state, findings)
         for key, state in artifacts.items():
-            if key.startswith("spec:"):
+            if key.startswith(("spec:", "fix:")):
+                folder_name = key.split(":", 1)[1]
+                matched_id = _extract_spec_id_from_folder(folder_name, known_spec_ids)
+                if matched_id and roadmap_spec_statuses.get(matched_id) in _TERMINAL_SPEC_STATUSES:
+                    continue
                 _check_upstream_hash(state, "project_context", ctx_state, findings)
                 if db_active and db_state.exists:
                     _check_upstream_hash(state, "database", db_state, findings)
@@ -392,23 +483,11 @@ def check_project_state(
     return CheckReport(phase=norm_phase, artifacts=artifacts, findings=findings)
 
 
-def approve_artifact(
+def compute_current_upstream_hashes(
     paths: ProjectPaths,
     config: dict[str, Any],
-    artifact: str,
-    spec_id: str | None = None,
-    status: str = "approved",
-) -> ApprovalResult:
-    """Stamp an artifact (`project-context`, `database`, `design`, `roadmap`, or `spec`) as approved."""
-    norm_artifact = artifact.strip().lower()
-    if norm_artifact not in VALID_ARTIFACTS:
-        raise ArtifactError(
-            f"Unknown artifact '{artifact}'. Choose from: {', '.join(sorted(VALID_ARTIFACTS))}"
-        )
-    if status not in VALID_STATUSES:
-        raise ArtifactError(f"Invalid status '{status}'.")
-
-    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+) -> dict[str, str]:
+    """Compute current SHA-256 content hashes for active upstream canonical docs."""
     db_enabled = bool(config.get("workflow", {}).get("database", {}).get("enabled", True))
     design_enabled = bool(config.get("workflow", {}).get("design", {}).get("enabled", True))
 
@@ -427,6 +506,42 @@ def approve_artifact(
         if paths.design_system_file.is_file()
         else None
     )
+
+    upstream: dict[str, str] = {}
+    if ctx_hash:
+        upstream["project_context"] = ctx_hash
+    if db_enabled and db_art and db_art.content_hash and db_art.status != "not-applicable":
+        upstream["database"] = db_art.content_hash
+    if (
+        design_enabled
+        and design_art
+        and design_art.content_hash
+        and design_art.status != "not-applicable"
+    ):
+        upstream["design"] = design_art.content_hash
+    return upstream
+
+
+def approve_artifact(
+    paths: ProjectPaths,
+    config: dict[str, Any],
+    artifact: str,
+    spec_id: str | None = None,
+    status: str = "approved",
+    force: bool = False,
+) -> ApprovalResult:
+    """Stamp an artifact (`project-context`, `database`, `design`, `roadmap`, `spec`, `fix`, or `batch`) as approved."""
+    norm_artifact = artifact.strip().lower()
+    if norm_artifact not in VALID_ARTIFACTS:
+        raise ArtifactError(
+            f"Unknown artifact '{artifact}'. Choose from: {', '.join(sorted(VALID_ARTIFACTS))}"
+        )
+    if status not in VALID_STATUSES:
+        raise ArtifactError(f"Invalid status '{status}'.")
+
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    upstream = compute_current_upstream_hashes(paths, config)
+    ctx_hash = upstream.get("project_context")
 
     if norm_artifact == "project-context":
         if not paths.project_context_file.is_file():
@@ -455,14 +570,14 @@ def approve_artifact(
             raise ArtifactError(
                 f"Missing {paths.database_architecture_file}. Run /agentic-db first."
             )
-        upstream = {"project_context": ctx_hash} if ctx_hash else {}
+        db_upstream = {"project_context": ctx_hash} if ctx_hash else {}
         updated_files: list[str] = []
         version, content_hash = _stamp_markdown(
             paths.database_architecture_file,
             artifact_name="database-architecture",
             status=status,
             now=now,
-            upstream_hashes=upstream,
+            upstream_hashes=db_upstream,
         )
         updated_files.append(paths.database_architecture_file.relative_to(paths.root).as_posix())
         if paths.database_erd_file.is_file():
@@ -471,7 +586,7 @@ def approve_artifact(
                 artifact_name="database-erd",
                 status=status,
                 now=now,
-                upstream_hashes=upstream,
+                upstream_hashes=db_upstream,
             )
             updated_files.append(paths.database_erd_file.relative_to(paths.root).as_posix())
         return ApprovalResult(
@@ -481,19 +596,19 @@ def approve_artifact(
             version=version,
             updated_at=now,
             content_hash=content_hash,
-            upstream_hashes=upstream,
+            upstream_hashes=db_upstream,
         )
 
     if norm_artifact == "design":
         if not paths.design_system_file.is_file():
             raise ArtifactError(f"Missing {paths.design_system_file}. Run /agentic-design first.")
-        upstream = {"project_context": ctx_hash} if ctx_hash else {}
+        design_upstream = {"project_context": ctx_hash} if ctx_hash else {}
         version, content_hash = _stamp_markdown(
             paths.design_system_file,
             artifact_name="design-system",
             status=status,
             now=now,
-            upstream_hashes=upstream,
+            upstream_hashes=design_upstream,
         )
         return ApprovalResult(
             artifact="design",
@@ -502,21 +617,8 @@ def approve_artifact(
             version=version,
             updated_at=now,
             content_hash=content_hash,
-            upstream_hashes=upstream,
+            upstream_hashes=design_upstream,
         )
-
-    upstream = {}
-    if ctx_hash:
-        upstream["project_context"] = ctx_hash
-    if db_enabled and db_art and db_art.content_hash and db_art.status != "not-applicable":
-        upstream["database"] = db_art.content_hash
-    if (
-        design_enabled
-        and design_art
-        and design_art.content_hash
-        and design_art.status != "not-applicable"
-    ):
-        upstream["design"] = design_art.content_hash
 
     if norm_artifact == "roadmap":
         if not paths.roadmap_yaml_file.is_file():
@@ -536,6 +638,7 @@ def approve_artifact(
         paths.roadmap_yaml_file.write_text(
             yaml.safe_dump(raw, sort_keys=False, allow_unicode=True),
             encoding="utf-8",
+            newline="\n",
         )
         content_hash = compute_payload_hash(raw.get("phases", []))
         return ApprovalResult(
@@ -548,25 +651,65 @@ def approve_artifact(
             upstream_hashes=upstream,
         )
 
-    # norm_artifact == "spec"
+    # norm_artifact in {"spec", "fix", "batch"}
     if not spec_id:
+        examples = {"fix": "FIX-001", "batch": "BATCH-001", "spec": "P1-S1"}
+        example = examples[norm_artifact]
         raise ArtifactError(
-            "Spec ID is required when approving a spec (e.g., 'atool approve spec P1-S1')."
+            f"ID is required when approving a {norm_artifact} (e.g., 'atool approve {norm_artifact} {example}')."
         )
-    spec_folder = paths.find_spec_dir(spec_id)
-    if spec_folder is None or not (spec_folder / "spec.md").is_file():
-        raise ArtifactError(f"Spec workspace or spec.md not found for '{spec_id}'.")
-    spec_md = spec_folder / "spec.md"
+
+    if norm_artifact == "batch":
+        target_md = paths.find_batch_file(spec_id)
+        if target_md is None:
+            raise ArtifactError(
+                f"Batch intake file not found for '{spec_id}' under docs/changes/."
+            )
+        label = "batch"
+    else:
+        spec_folder = paths.find_spec_dir(spec_id)
+        if spec_folder is None:
+            raise ArtifactError(f"Spec workspace not found for '{spec_id}'.")
+
+        if norm_artifact == "fix":
+            target_md = spec_folder / "fix.md"
+            if not target_md.is_file():
+                raise ArtifactError(f"fix.md not found in workspace '{spec_folder.name}'.")
+            label = "fix"
+        else:
+            spec_md = spec_folder / "spec.md"
+            fix_md = spec_folder / "fix.md"
+            if spec_md.is_file():
+                target_md = spec_md
+                label = "spec"
+            elif fix_md.is_file():
+                target_md = fix_md
+                label = "fix"
+            else:
+                raise ArtifactError(
+                    f"Neither spec.md nor fix.md found in workspace '{spec_folder.name}'."
+                )
+
+    if status == "approved" and not force:
+        _meta, raw_body = parse_frontmatter(target_md.read_text(encoding="utf-8"))
+        unresolved = find_unresolved_ambiguities(raw_body)
+        if unresolved:
+            raise ArtifactError(
+                f"Cannot approve {label}:{spec_id}: {len(unresolved)} unresolved item(s) remain "
+                f"under 'Open Questions & Ambiguities'. Run /agentic-grill {spec_id} first "
+                "(or pass --force to override)."
+            )
+
     version, content_hash = _stamp_markdown(
-        spec_md,
-        artifact_name=f"spec:{spec_id}",
+        target_md,
+        artifact_name=f"{label}:{spec_id}",
         status=status,
         now=now,
         upstream_hashes=upstream,
     )
     return ApprovalResult(
-        artifact=f"spec:{spec_id}",
-        files_updated=[spec_md.relative_to(paths.root).as_posix()],
+        artifact=f"{label}:{spec_id}",
+        files_updated=[target_md.relative_to(paths.root).as_posix()],
         status=status,
         version=version,
         updated_at=now,
@@ -592,8 +735,98 @@ def _stamp_markdown(
     }
     if upstream_hashes:
         new_meta["upstream_hashes"] = upstream_hashes
-    path.write_text(render_frontmatter(new_meta, body), encoding="utf-8")
+    path.write_text(render_frontmatter(new_meta, body), encoding="utf-8", newline="\n")
     return version, compute_body_hash(body)
+
+
+def _load_roadmap_spec_statuses(paths: ProjectPaths) -> dict[str, str]:
+    """Return `{spec_id: UPPER_STATUS}` from `docs/roadmap/roadmap.yaml`, or empty if absent/invalid."""
+    if not paths.roadmap_yaml_file.is_file():
+        return {}
+    try:
+        raw = yaml.safe_load(paths.roadmap_yaml_file.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    statuses: dict[str, str] = {}
+    for phase in raw.get("phases", []):
+        if not isinstance(phase, dict):
+            continue
+        for spec in phase.get("specs", []):
+            if not isinstance(spec, dict):
+                continue
+            sid = str(spec.get("id", "")).strip()
+            if sid:
+                statuses[sid] = str(spec.get("status", "PLANNED")).strip().upper()
+    return statuses
+
+
+def _extract_spec_id_from_folder(folder_name: str, known_ids: set[str]) -> str | None:
+    """Match a `specs/<id>-<slug>` folder name to its roadmap spec ID."""
+    if folder_name in known_ids:
+        return folder_name
+    for sid in sorted(known_ids, key=len, reverse=True):
+        if folder_name.startswith(f"{sid}-"):
+            return sid
+    return None
+
+
+def _resolve_target_change_doc(paths: ProjectPaths, target_id: str) -> tuple[Path | None, str]:
+    """Locate a `spec.md`, `fix.md`, or `docs/changes/BATCH-*.md` for `target_id`."""
+    batch_file = paths.find_batch_file(target_id)
+    if batch_file is not None:
+        return batch_file, "batch"
+    spec_folder = paths.find_spec_dir(target_id)
+    if spec_folder is not None:
+        if (spec_folder / "fix.md").is_file():
+            return spec_folder / "fix.md", "fix"
+        if (spec_folder / "spec.md").is_file():
+            return spec_folder / "spec.md", "spec"
+    return None, "spec"
+
+
+def _check_spec_readiness_gate(
+    paths: ProjectPaths,
+    spec_id: str,
+    findings: list[CheckFinding],
+) -> None:
+    """Ensure target spec/fix exists, is explicitly approved, and has zero open ambiguities."""
+    target_path, label = _resolve_target_change_doc(paths, spec_id)
+    if target_path is None:
+        findings.append(
+            CheckFinding(
+                "warn",
+                f"{label}:{spec_id}",
+                "missing_spec",
+                f"Workspace document for '{spec_id}' not found. Run /agentic-feature, /agentic-fix, or /agentic-spec first.",
+            )
+        )
+        return
+
+    meta, body = parse_frontmatter(target_path.read_text(encoding="utf-8"))
+    status = str(meta.get("status") or "").strip().lower()
+    if status != "approved":
+        findings.append(
+            CheckFinding(
+                "warn",
+                f"{label}:{spec_id}",
+                "unapproved_spec",
+                f"{target_path.relative_to(paths.root).as_posix()} status is '{status or 'unset'}' (expected 'approved'). "
+                f"Run /agentic-grill {spec_id} and 'atool approve {label} {spec_id}' before implementing.",
+            )
+        )
+    unresolved = find_unresolved_ambiguities(body)
+    if unresolved:
+        findings.append(
+            CheckFinding(
+                "warn",
+                f"{label}:{spec_id}",
+                "unresolved_ambiguities",
+                f"{len(unresolved)} unresolved item(s) remain under 'Open Questions & Ambiguities' in "
+                f"{target_path.relative_to(paths.root).as_posix()}. Run /agentic-grill {spec_id} first.",
+            )
+        )
 
 
 def _require_approved(state: ArtifactState, findings: list[CheckFinding], label: str) -> None:

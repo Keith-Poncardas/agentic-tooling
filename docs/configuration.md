@@ -25,6 +25,8 @@ workflow:
   git:
     branch_per_spec: false
     branch_prefix: "spec/"
+    feature_branch_prefix: "feat/"
+    fix_branch_prefix: "fix/"
 
 commands:
   test: ""          # Executed by 'atool verify'
@@ -47,7 +49,7 @@ atool config set commands.test "uv run pytest"
 
 | Path | Owner | Upgraded by `atool upgrade`? | Purpose |
 |---|---|---|---|
-| `.agentic/core/` | Tool-managed | Yes (SHA-256 manifest tracked) | Universal rules, 5 agent roles, 8 skills, prompts, templates |
+| `.agentic/core/` | Tool-managed | Yes (SHA-256 manifest tracked) | Universal rules, 6 agent roles, 11 skills, prompts, templates |
 | `.agentic/manifest.json` | Tool-managed | Yes | Tracks core hashes & generated adapter paths |
 | `.agentic/custom/` | **User-owned** | Never overwritten | Project-specific skills, rules, agents, prompts (overrides `core`) |
 | `.agentic/config.yaml` | **User-owned** | Never overwritten | Project configuration & verification command bindings |

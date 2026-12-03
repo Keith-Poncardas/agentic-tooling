@@ -107,6 +107,10 @@ class ProjectPaths:
         return self.docs_dir / "architecture"
 
     @property
+    def changes_dir(self) -> Path:
+        return self.docs_dir / "changes"
+
+    @property
     def specs_dir(self) -> Path:
         return self.root / "specs"
 
@@ -127,6 +131,20 @@ class ProjectPaths:
         prefix = f"{spec_id}-"
         for child in sorted(self.specs_dir.iterdir()):
             if child.is_dir() and child.name.startswith(prefix):
+                return child
+        return None
+
+    def find_batch_file(self, batch_id: str) -> Path | None:
+        """Locate a batch intake document matching `docs/changes/<batch_id>.md` or `<batch_id>-*.md`."""
+        if not self.changes_dir.is_dir():
+            return None
+        clean = batch_id.strip()
+        exact = self.changes_dir / f"{clean}.md"
+        if exact.is_file():
+            return exact
+        prefix = f"{clean.upper()}-"
+        for child in sorted(self.changes_dir.glob("*.md")):
+            if child.stem.upper() == clean.upper() or child.stem.upper().startswith(prefix):
                 return child
         return None
 
