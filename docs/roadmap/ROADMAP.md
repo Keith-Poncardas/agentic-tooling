@@ -3,11 +3,11 @@
 # Development Roadmap
 
 - **Roadmap Status:** `draft` (v1)
-- **Progress:** 12/14 specifications implemented (86%)
+- **Progress:** 13/15 specifications implemented (87%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 12 |
+| IMPLEMENTED | 13 |
 | IN PROGRESS | 0 |
 | PLANNED | 2 |
 | BLOCKED | 0 |
@@ -41,6 +41,9 @@ GIT-WORKFLOW — Optional Git Workflow & Release Management  [STATUS: IMPLEMENTE
     [IMPLEMENTED] FEAT-003 — Standardized Conventional Commits & Pre-Commit Validation
     [IMPLEMENTED] FEAT-004 — SemVer Versioning, Safe Merge Engine, Hotfix & Release Management
     [IMPLEMENTED] FEAT-005 — Deployment Prep, Dynamic Agent Rules & /agentic-git Skill Integration
+
+FIXES — Bug Fixes & Maintenance  [STATUS: IMPLEMENTED]
+    [IMPLEMENTED] FIX-001 — Add Optional Git Workflow Operating Guide to README.md
 
 ```
 
@@ -186,3 +189,11 @@ GIT-WORKFLOW — Optional Git Workflow & Release Management  [STATUS: IMPLEMENTE
   - [x] atool git release never auto-deploys by default; deployment runs only when --deploy is passed and commands.deploy_dev/deploy_prod is configured
   - [x] atool sync compiles dynamic git-workflow rules across all 6 adapters when workflow.git.enabled is true and prunes them cleanly when false
   - [x] /agentic-git core skill compiles across all adapters (including Antigravity workflows) and orchestrates AI commit authoring with atool git CLI
+
+### FIXES — Bug Fixes & Maintenance (`IMPLEMENTED`)
+**Milestone:** Verified bug fixes and regression safeguards.
+
+#### `[IMPLEMENTED]` `[FIX]` FIX-001: Add Optional Git Workflow Operating Guide to README.md
+- **Objective:** README.md lacks step-by-step operating instructions for the Optional Git Workflow -> add a dedicated operating guide covering opt-in setup, /agentic-git usage, atool git command cheat sheet, local-only vs remote guard rails, and gitflow vs github-flow
+- **Depends on:** None
+- **Completed at:** `2026-12-04T14:58:19Z`
