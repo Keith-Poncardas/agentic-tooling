@@ -275,7 +275,7 @@ def test_atool_brief_emits_structured_context_roadmap_and_memory(
     )
     assert "docs/context/project-context.md" in payload["recommended_read_order"]
     assert ".agentic/memory/lessons-learned.md" in payload["recommended_read_order"]
-    assert payload["workflow"]["git"]["feature_branch_prefix"] == "feat/"
+    assert payload["workflow"]["git"]["feature_branch_prefix"] == "feature/"
     assert payload["workflow"]["git"]["fix_branch_prefix"] == "fix/"
 
 
@@ -421,7 +421,7 @@ def test_existing_project_sync_detects_upgrade_and_migrates_config_safely(
     # User's custom test command is preserved and new defaults are written to config.yaml
     migrated_cfg = yaml.safe_load(paths.config_file.read_text(encoding="utf-8"))
     assert migrated_cfg["commands"]["test"] == "npm test"
-    assert migrated_cfg["workflow"]["git"]["feature_branch_prefix"] == "feat/"
+    assert migrated_cfg["workflow"]["git"]["feature_branch_prefix"] == "feature/"
     assert migrated_cfg["workflow"]["git"]["fix_branch_prefix"] == "fix/"
 
     # Compiled Antigravity skills and IDE workflows now include both Day-2 skills

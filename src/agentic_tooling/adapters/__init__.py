@@ -55,6 +55,7 @@ def sync_all_adapters(paths: ProjectPaths, config: dict[str, Any]) -> SyncReport
     """Compile `.agentic/core/` + `.agentic/custom/` into all enabled agent adapters and prune orphans."""
     assets = load_merged_assets(paths)
     _inject_dynamic_design_rule(assets, config)
+    _inject_dynamic_git_workflow_rule(assets, config)
     enabled = ["generic", *config.get("agents", {}).get("enabled", [])]
 
     report = SyncReport(
@@ -127,6 +128,48 @@ def _inject_dynamic_design_rule(assets: AssetBundle, config: dict[str, Any]) -> 
         description=f"Enforce preferred design skill ({preferred}) and docs/design/design-system.md on UI work.",
         body=body,
         metadata={"name": "design-preferences", "always_apply": True},
+        source_layer="generated",
+        source_path=".agentic/config.yaml",
+    )
+
+
+def _inject_dynamic_git_workflow_rule(assets: AssetBundle, config: dict[str, Any]) -> None:
+    """Synthesize a `git-workflow` rule across all enabled adapters when `workflow.git.enabled` is true."""
+    git_cfg = config.get("workflow", {}).get("git", {})
+    if not bool(git_cfg.get("enabled", False)):
+        return
+    if "git-workflow" in assets.rules:
+        return
+
+    strategy = str(git_cfg.get("strategy", "gitflow") or "gitflow").strip()
+    prod = str(git_cfg.get("production_branch", "main") or "main").strip()
+    dev = str(git_cfg.get("development_branch", "develop") or "develop").strip()
+    feat_p = str(git_cfg.get("feature_branch_prefix", "feature/") or "feature/").strip()
+    fix_p = str(git_cfg.get("fix_branch_prefix", "fix/") or "fix/").strip()
+    ref_p = str(git_cfg.get("refactor_branch_prefix", "refactor/") or "refactor/").strip()
+    hf_p = str(git_cfg.get("hotfix_branch_prefix", "hotfix/") or "hotfix/").strip()
+    remote = str(git_cfg.get("remote", "origin") or "origin").strip()
+    merge_mode = str(git_cfg.get("merge_mode", "local") or "local").strip()
+    tag_prefix = str(git_cfg.get("tag_prefix", "v") if git_cfg.get("tag_prefix") is not None else "v").strip()
+
+    body = (
+        "# Optional Git Workflow & Release Management Rules\n\n"
+        f"- **Strategy:** `{strategy}` (production: `{prod}`, integration/dev: `{dev}`, merge mode: `{merge_mode}`)\n"
+        f"- **Branch Prefixes:** `{feat_p}*`, `{fix_p}*`, `{ref_p}*`, `{hf_p}*`\n"
+        f"- **Expected Remote:** `{remote}` (never assume a remote exists; support local-only repos cleanly)\n"
+        f"- **Versioning:** Semantic Versioning (`{tag_prefix}MAJOR.MINOR.PATCH` + pre-releases on `{dev}`, final releases on `{prod}`)\n\n"
+        "## Mandatory Safeguards\n"
+        "1. **Run Preflight First:** Run `atool git status --json` or `atool git preflight --json` before Git mutations. Never attempt pushes when the expected remote is absent.\n"
+        f"2. **Protect Production (`{prod}`):** Never develop features/fixes directly on `{prod}`. Use `atool git start <feature|fix|refactor|hotfix> <name>`.\n"
+        "3. **Conventional Commits Only:** Use `/agentic-git` or `atool git commit` (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`) with pre-commit validation.\n"
+        f"4. **Validated Merges & Releases:** Always use `atool git merge` / `atool git release` (full verification gate, safe conflict abort, explicit `--confirm-prod` required for `{prod}`).\n"
+        "5. **Zero Auto-Deploy:** Never deploy automatically; use `atool git deploy-prep` and pass `--deploy` only when explicitly confirmed and configured."
+    )
+    assets.rules["git-workflow"] = CanonicalAsset(
+        name="git-workflow",
+        description=f"Enforce opt-in Git workflow ({strategy}), Conventional Commits, SemVer tags, and repository guard rails.",
+        body=body,
+        metadata={"name": "git-workflow", "always_apply": True},
         source_layer="generated",
         source_path=".agentic/config.yaml",
     )

@@ -65,6 +65,13 @@ def init_command(
             "--branch-per-spec", help="Auto-create a Git branch on 'atool roadmap start'."
         ),
     ] = False,
+    git_workflow: Annotated[
+        bool,
+        typer.Option(
+            "--git-workflow",
+            help="Opt in to the optional Git Workflow & Release Management rules (workflow.git.enabled: true).",
+        ),
+    ] = False,
     no_git: Annotated[
         bool,
         typer.Option("--no-git", help="Skip Git repository initialization."),
@@ -111,7 +118,7 @@ def init_command(
     interactive = not non_interactive and not as_json and is_interactive_tty()
 
     project_name = root.name
-    selected_agents = _parse_agents(agent)
+    selected_agents = parse_agents(agent)
     db_enabled = not no_db
     design_enabled = not no_design
     preferred_design_skill = (design_skill or "").strip()
@@ -126,7 +133,7 @@ def init_command(
                 f"Enabled AI agents (comma-separated from: {', '.join(SUPPORTED_AGENTS)})",
                 default="antigravity,claude",
             )
-            selected_agents = _parse_agents([raw_agents])
+            selected_agents = parse_agents([raw_agents])
         if not no_db:
             db_enabled = Confirm.ask("Does this project use a database (Phase 4a)?", default=True)
         if not no_design:
@@ -155,6 +162,7 @@ def init_command(
             design_enabled=design_enabled,
             preferred_design_skill=preferred_design_skill if design_enabled else "",
             branch_per_spec=use_branch_per_spec,
+            git_workflow_enabled=git_workflow,
             commands=detected_commands,
         )
         config = save_config(paths.config_file, config)
@@ -162,7 +170,7 @@ def init_command(
         fail(str(exc), as_json=as_json)
 
     # Scaffold user-owned directories & starters (non-destructive on brownfield)
-    _scaffold_project_directories(paths)
+    scaffold_project_directories(paths)
     core_hashes = install_core_assets(paths, overwrite=True)
 
     manifest = load_manifest(paths)
@@ -221,7 +229,7 @@ def init_command(
     )
 
 
-def _parse_agents(raw: list[str] | None) -> list[str] | None:
+def parse_agents(raw: list[str] | None) -> list[str] | None:
     if not raw:
         return None
     parsed: list[str] = []
@@ -233,7 +241,7 @@ def _parse_agents(raw: list[str] | None) -> list[str] | None:
     return parsed
 
 
-def _scaffold_project_directories(paths: ProjectPaths) -> None:
+def scaffold_project_directories(paths: ProjectPaths) -> None:
     starters = get_bundled_assets_root() / "starters"
     templates = get_bundled_assets_root() / "core" / "templates"
 

@@ -10,8 +10,10 @@ from agentic_tooling import __version__
 from agentic_tooling.commands.brief_cmd import brief_command
 from agentic_tooling.commands.check_cmd import approve_command, check_command, status_command
 from agentic_tooling.commands.config_cmd import config_app
+from agentic_tooling.commands.git_cmd import git_app
 from agentic_tooling.commands.init_cmd import init_command
 from agentic_tooling.commands.memory_cmd import memory_app
+from agentic_tooling.commands.migrate_cmd import migrate_command
 from agentic_tooling.commands.roadmap_cmd import roadmap_app
 from agentic_tooling.commands.skill_cmd import skill_app
 from agentic_tooling.commands.sync_cmd import sync_command, upgrade_command
@@ -48,6 +50,7 @@ def main(
 
 
 app.command("init")(init_command)
+app.command("migrate")(migrate_command)
 app.command("sync")(sync_command)
 app.command("upgrade")(upgrade_command)
 app.command("status")(status_command)
@@ -57,6 +60,7 @@ app.command("approve")(approve_command)
 app.command("verify")(verify_command)
 
 app.add_typer(config_app, name="config")
+app.add_typer(git_app, name="git")
 app.add_typer(roadmap_app, name="roadmap")
 app.add_typer(memory_app, name="memory")
 app.add_typer(skill_app, name="skill")

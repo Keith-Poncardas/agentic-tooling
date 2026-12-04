@@ -19,6 +19,8 @@ SUPPORTED_AGENTS: tuple[str, ...] = (
 )
 
 SUPPORTED_PARADIGMS: tuple[str, ...] = ("auto", "relational", "document", "hybrid")
+SUPPORTED_GIT_STRATEGIES: tuple[str, ...] = ("gitflow", "github-flow")
+SUPPORTED_GIT_MERGE_MODES: tuple[str, ...] = ("local", "pr")
 
 
 class ConfigError(ValueError):
@@ -35,6 +37,7 @@ def default_config(
     preferred_design_skill: str = "",
     design_framework: str = "auto",
     branch_per_spec: bool = False,
+    git_workflow_enabled: bool = False,
     commands: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Return a clean default `.agentic/config.yaml` dictionary."""
@@ -44,6 +47,8 @@ def default_config(
         "lint": "",
         "typecheck": "",
         "build": "",
+        "deploy_dev": "",
+        "deploy_prod": "",
     }
     if commands:
         for k in cmds:
@@ -72,10 +77,24 @@ def default_config(
                 "allow_parallel_specs": False,
             },
             "git": {
+                "enabled": git_workflow_enabled,
+                "strategy": "gitflow",
+                "production_branch": "main",
+                "development_branch": "develop",
                 "branch_per_spec": branch_per_spec,
                 "branch_prefix": "spec/",
-                "feature_branch_prefix": "feat/",
+                "feature_branch_prefix": "feature/",
                 "fix_branch_prefix": "fix/",
+                "refactor_branch_prefix": "refactor/",
+                "hotfix_branch_prefix": "hotfix/",
+                "remote": "origin",
+                "merge_mode": "local",
+                "tag_prefix": "v",
+                "changelog": True,
+                "version_files": [],
+                "deploy": {
+                    "auto_deploy": False,
+                },
             },
         },
         "commands": cmds,
@@ -133,19 +152,58 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
     merged["workflow"]["roadmap"]["allow_parallel_specs"] = bool(
         merged["workflow"]["roadmap"].get("allow_parallel_specs", False)
     )
-    merged["workflow"]["git"]["branch_per_spec"] = bool(
-        merged["workflow"]["git"].get("branch_per_spec", False)
+    git_cfg = merged["workflow"]["git"]
+    git_cfg["enabled"] = bool(git_cfg.get("enabled", False))
+    strategy = str(git_cfg.get("strategy", "gitflow") or "gitflow").strip().lower()
+    if strategy not in SUPPORTED_GIT_STRATEGIES:
+        raise ConfigError(
+            f"Unsupported git strategy '{strategy}'. "
+            f"Supported: {', '.join(SUPPORTED_GIT_STRATEGIES)}"
+        )
+    git_cfg["strategy"] = strategy
+    git_cfg["production_branch"] = (
+        str(git_cfg.get("production_branch", "main") or "main").strip() or "main"
     )
-    merged["workflow"]["git"]["branch_prefix"] = (
-        str(merged["workflow"]["git"].get("branch_prefix", "spec/") or "spec/").strip() or "spec/"
+    git_cfg["development_branch"] = (
+        str(git_cfg.get("development_branch", "develop") or "develop").strip() or "develop"
     )
-    merged["workflow"]["git"]["feature_branch_prefix"] = (
-        str(merged["workflow"]["git"].get("feature_branch_prefix", "feat/") or "feat/").strip()
-        or "feat/"
+    git_cfg["branch_per_spec"] = bool(git_cfg.get("branch_per_spec", False))
+    git_cfg["branch_prefix"] = (
+        str(git_cfg.get("branch_prefix", "spec/") or "spec/").strip() or "spec/"
     )
-    merged["workflow"]["git"]["fix_branch_prefix"] = (
-        str(merged["workflow"]["git"].get("fix_branch_prefix", "fix/") or "fix/").strip() or "fix/"
+    git_cfg["feature_branch_prefix"] = (
+        str(git_cfg.get("feature_branch_prefix", "feature/") or "feature/").strip() or "feature/"
     )
+    git_cfg["fix_branch_prefix"] = (
+        str(git_cfg.get("fix_branch_prefix", "fix/") or "fix/").strip() or "fix/"
+    )
+    git_cfg["refactor_branch_prefix"] = (
+        str(git_cfg.get("refactor_branch_prefix", "refactor/") or "refactor/").strip()
+        or "refactor/"
+    )
+    git_cfg["hotfix_branch_prefix"] = (
+        str(git_cfg.get("hotfix_branch_prefix", "hotfix/") or "hotfix/").strip() or "hotfix/"
+    )
+    git_cfg["remote"] = str(git_cfg.get("remote", "origin") or "origin").strip() or "origin"
+    merge_mode = str(git_cfg.get("merge_mode", "local") or "local").strip().lower()
+    if merge_mode not in SUPPORTED_GIT_MERGE_MODES:
+        raise ConfigError(
+            f"Unsupported git merge mode '{merge_mode}'. "
+            f"Supported: {', '.join(SUPPORTED_GIT_MERGE_MODES)}"
+        )
+    git_cfg["merge_mode"] = merge_mode
+    git_cfg["tag_prefix"] = str(git_cfg.get("tag_prefix", "v") if git_cfg.get("tag_prefix") is not None else "v").strip()
+    git_cfg["changelog"] = bool(git_cfg.get("changelog", True))
+    raw_version_files = git_cfg.get("version_files", [])
+    if not isinstance(raw_version_files, list):
+        raise ConfigError("'workflow.git.version_files' must be a list of file paths.")
+    git_cfg["version_files"] = [str(item).strip() for item in raw_version_files if str(item).strip()]
+    deploy_cfg = git_cfg.get("deploy")
+    if not isinstance(deploy_cfg, dict):
+        deploy_cfg = {}
+    git_cfg["deploy"] = {
+        "auto_deploy": bool(deploy_cfg.get("auto_deploy", False)),
+    }
     return merged
 
 

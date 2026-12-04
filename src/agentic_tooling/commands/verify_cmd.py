@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import time
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
@@ -17,28 +18,16 @@ from agentic_tooling.paths import ProjectNotInitializedError, get_project_paths
 CHECK_ORDER: tuple[str, ...] = ("test", "lint", "typecheck", "build")
 
 
-def verify_command(
-    spec_id: Annotated[
-        str | None,
-        typer.Argument(help="Optional specification ID being verified (for reporting context)."),
-    ] = None,
-    as_json: Annotated[
-        bool,
-        typer.Option("--json", help="Emit structured JSON output for verification.md."),
-    ] = False,
-) -> None:
-    """Execute all configured commands (`test`, `lint`, `typecheck`, `build`) from `.agentic/config.yaml`."""
-    try:
-        paths = get_project_paths()
-        config = load_config(paths.config_file)
-    except (ProjectNotInitializedError, ConfigError) as exc:
-        fail(str(exc), as_json=as_json)
-
-    commands = config.get("commands", {})
+def run_configured_checks(
+    root: Path,
+    commands: dict[str, Any],
+    check_names: tuple[str, ...] = CHECK_ORDER,
+) -> tuple[bool, list[dict[str, Any]]]:
+    """Execute configured check commands from `.agentic/config.yaml` and return `(all_passed, results)`."""
     results: list[dict[str, Any]] = []
     all_passed = True
 
-    for name in CHECK_ORDER:
+    for name in check_names:
         cmd = str(commands.get(name, "") or "").strip()
         if not cmd:
             results.append(
@@ -57,7 +46,7 @@ def verify_command(
         started = time.monotonic()
         proc = subprocess.run(
             cmd,
-            cwd=str(paths.root),
+            cwd=str(root),
             shell=True,
             capture_output=True,
             text=True,
@@ -79,6 +68,29 @@ def verify_command(
                 "stderr": proc.stderr.strip(),
             }
         )
+
+    return all_passed, results
+
+
+def verify_command(
+    spec_id: Annotated[
+        str | None,
+        typer.Argument(help="Optional specification ID being verified (for reporting context)."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit structured JSON output for verification.md."),
+    ] = False,
+) -> None:
+    """Execute all configured commands (`test`, `lint`, `typecheck`, `build`) from `.agentic/config.yaml`."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+    except (ProjectNotInitializedError, ConfigError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    commands = config.get("commands", {})
+    all_passed, results = run_configured_checks(paths.root, commands, check_names=CHECK_ORDER)
 
     payload = {
         "spec_id": spec_id,

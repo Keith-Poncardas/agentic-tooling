@@ -14,7 +14,7 @@ from agentic_tooling.frontmatter import (
     parse_frontmatter,
     render_frontmatter,
 )
-from agentic_tooling.git_utils import ensure_spec_branch
+from agentic_tooling.git_utils import ensure_spec_branch, start_work_branch
 from agentic_tooling.paths import ProjectPaths
 
 VALID_SPEC_STATUSES: tuple[str, ...] = (
@@ -26,6 +26,7 @@ VALID_SPEC_STATUSES: tuple[str, ...] = (
 )
 
 VALID_SPEC_KINDS: tuple[str, ...] = ("spec", "feature", "fix")
+VALID_SPEC_ORIGINS: tuple[str, ...] = ("sdd", "baseline")
 
 _FEAT_ID_RE = re.compile(r"^FEAT-(\d+)$", re.IGNORECASE)
 _FIX_ID_RE = re.compile(r"^FIX-(\d+)$", re.IGNORECASE)
@@ -127,6 +128,20 @@ def validate_roadmap_data(data: dict[str, Any]) -> list[str]:
                         f"Spec '{spec_id}' has invalid kind '{raw_kind}'. "
                         f"Allowed: {', '.join(VALID_SPEC_KINDS)}"
                     )
+            raw_origin = spec.get("origin")
+            if raw_origin is not None:
+                origin = str(raw_origin).strip().lower()
+                if origin not in VALID_SPEC_ORIGINS:
+                    raise RoadmapError(
+                        f"Spec '{spec_id}' has invalid origin '{raw_origin}'. "
+                        f"Allowed: {', '.join(VALID_SPEC_ORIGINS)}"
+                    )
+            evidence = spec.get("evidence")
+            if evidence is not None and (
+                not isinstance(evidence, list)
+                or not all(isinstance(item, str) for item in evidence)
+            ):
+                raise RoadmapError(f"Spec '{spec_id}' 'evidence' must be a list of strings.")
             status = str(spec.get("status", "PLANNED")).strip().upper()
             if status not in VALID_SPEC_STATUSES:
                 raise RoadmapError(
@@ -500,14 +515,23 @@ def start_spec(
     git_cfg = config.get("workflow", {}).get("git", {})
     if bool(git_cfg.get("branch_per_spec", False)):
         kind = _spec_kind(spec)
-        if kind == "fix":
-            prefix = str(git_cfg.get("fix_branch_prefix", "fix/"))
-        elif kind == "feature":
-            prefix = str(git_cfg.get("feature_branch_prefix", "feat/"))
+        if bool(git_cfg.get("enabled", False)):
+            branch_res = start_work_branch(
+                root=paths.root,
+                work_type=kind,
+                name=f"{spec_id}-{slug}",
+                git_config=git_cfg,
+            )
+            git_message = branch_res.message
         else:
-            prefix = str(git_cfg.get("branch_prefix", "spec/"))
-        git_res = ensure_spec_branch(paths.root, f"{prefix}{spec_id}-{slug}")
-        git_message = git_res.message
+            if kind == "fix":
+                prefix = str(git_cfg.get("fix_branch_prefix", "fix/"))
+            elif kind == "feature":
+                prefix = str(git_cfg.get("feature_branch_prefix", "feature/"))
+            else:
+                prefix = str(git_cfg.get("branch_prefix", "spec/"))
+            git_res = ensure_spec_branch(paths.root, f"{prefix}{spec_id}-{slug}")
+            git_message = git_res.message
 
     save_roadmap(paths, data)
     return TransitionResult(
@@ -664,12 +688,19 @@ def render_roadmap_markdown(data: dict[str, Any]) -> str:
         for spec in phase.get("specs", []):
             st = str(spec.get("status", "PLANNED")).upper()
             kind = _spec_kind(spec)
+            origin = str(spec.get("origin") or "sdd").strip().lower()
             badge = f" `[{kind.upper()}]`" if kind in {"feature", "fix"} else ""
+            if origin == "baseline":
+                badge += " `[BASELINE]`"
             lines.append(f"#### `[{st}]`{badge} {spec['id']}: {spec['title']}")
             if spec.get("objective"):
                 lines.append(f"- **Objective:** {spec['objective']}")
             deps = spec.get("depends_on") or []
             lines.append(f"- **Depends on:** {', '.join(deps) if deps else 'None'}")
+            evidence = spec.get("evidence") or []
+            if evidence:
+                formatted_evidence = ", ".join(f"`{item}`" for item in evidence)
+                lines.append(f"- **Evidence:** {formatted_evidence}")
             if spec.get("blocked_reason"):
                 lines.append(f"- **Blocked reason:** {spec['blocked_reason']}")
             if spec.get("superseded_by"):
