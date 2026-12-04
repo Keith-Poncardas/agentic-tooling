@@ -152,10 +152,12 @@ def _collect_roadmap_digest(paths: ProjectPaths) -> dict[str, Any]:
             if st in buckets:
                 spec_dir = paths.find_spec_dir(sid)
                 kind = str(spec.get("kind") or _infer_kind(sid)).lower()
+                origin = str(spec.get("origin") or "sdd").strip().lower()
                 buckets[st].append(
                     {
                         "id": sid,
                         "kind": kind,
+                        "origin": origin,
                         "phase_id": phase_id,
                         "title": str(spec.get("title", "")),
                         "slug": str(spec.get("slug", "")),
