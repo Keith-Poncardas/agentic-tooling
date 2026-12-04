@@ -72,13 +72,14 @@ flowchart TD
 
 ## Core Capabilities
 
-- **One-Command Greenfield & Brownfield Setup:** `atool init <dir>` or `atool init --here` scaffolds `.agentic/`, `docs/`, `specs/`, and auto-detects project test/lint/build commands (`pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml`).
+- **One-Command Greenfield & Brownfield Setup + Migration:** `atool init <dir>`, `atool init --here`, or `atool migrate [--from <legacy-doc>]` scaffolds `.agentic/`, `docs/`, `specs/`, auto-detects stack/DB/UI/legacy docs/AI configs, snapshots legacy context verbatim with provenance, and pairs with `/agentic-migrate` to build code-first SDD baselines (`origin: baseline` in `roadmap.yaml`).
 - **Multi-Agent Adapter Compiler (`atool sync`):** Write skills and rules once in `.agentic/core/` + `.agentic/custom/` and compile them natively for **Antigravity**, **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini CLI**, and **agent-neutral `AGENTS.md`** simultaneously.
 - **Brownfield-Safe Root Files & Upgrades:** Shared root files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`) use `<!-- ATOOL:BEGIN --> ... <!-- ATOOL:END -->` marker blocks, while `atool upgrade` tracks `.agentic/core/` via SHA-256 hashes in `.agentic/manifest.json` so your customizations are never silently overwritten.
 - **Deterministic Gates, Ambiguity Lock & Drift Detection:** Standardized YAML frontmatter (`status`, `version`, `upstream_hashes`), `atool check --spec <ID> --json`, and `atool approve` catch unapproved prerequisites, unresolved `Open Questions & Ambiguities`, and stale downstream artifacts immediately (skipping historical `IMPLEMENTED`/`SUPERSEDED` specs).
 - **Day-2 Features & Bug Fixes (`/agentic-feature`, `/agentic-fix`, `/agentic-grill <ID>`):** Strictly separates **Sanitize & Draft** (zero coding) from **Rigorous Grilling & Approval** and **Execution**—backed by `atool brief --json`, `BATCH-NNN` intake briefs, hotfix sequential-lock bypass, and `atool roadmap add|sync-hashes`.
 - **Living Development Roadmap:** Machine-readable `docs/roadmap/roadmap.yaml` with DAG validation, sequential locking, automatic phase rollups, and auto-rendered `docs/roadmap/ROADMAP.md`.
 - **Pluggable UI/UX Design Skills & Custom Design Context:** Supports built-in `/agentic-design`, importing external/team design skills via `atool skill import <path> --set-design`, delegating to already-installed global agent skills (`--design-skill frontend-design`), and ingesting custom references dropped into `docs/design/references/`—or skipping cleanly with `--no-design` for UI-free apps.
+- **Optional Git Workflow & Release Management (`atool git` + `/agentic-git`):** 100% opt-in (`--git-workflow` or `workflow.git.enabled: true`) end-to-end Git guard rails (`local-only` vs `remote-connected`, dirty-tree & prod-branch protection), standardized branching (`feature/`, `fix/`, `refactor/`, `hotfix/`), Conventional Commits, SemVer manifest/changelog/tag releases, conflict-safe merges with hotfix back-merge, and opt-in deployment prep.
 - **Git-Tracked Memory System:** Structured Markdown files under `.agentic/memory/` (`decisions.md`, `conventions.md`, `glossary.md`, `lessons-learned.md`) with `atool memory add|list`.
 
 ---
@@ -157,10 +158,26 @@ atool init --here --agent antigravity,claude,cursor
 | **Phase 6b** | `/agentic-plan` | Generates `plan.md` and ordered `tasks.md` for the active specification. |
 | **Phase 6c / Day-2** | `/agentic-implement` | Implements an approved `tasks.md` (Full-SDD), Fast-Track `spec.md`, or surgical `fix.md` (hard-gated on `status: approved` + 0 open ambiguities). |
 | **Phase 6d / Day-2** | `/agentic-verify` | Audits acceptance/regression criteria into `verification.md`, runs `atool verify`, stamps `IMPLEMENTED`, and logs bug-fix lessons to memory. |
+| **Brownfield Migration** | `/agentic-migrate` | Scans an existing codebase (`atool migrate --json`), reconciles legacy docs against real code, surfaces conflicts under `Open Questions`, and drafts aligned SDD docs + baseline `roadmap.yaml` (`origin: baseline`). |
 | **Day-2 Intake** | `/agentic-feature` | **Sanitize & Draft only (zero coding):** runs `atool brief --json` + impact scan and creates a `FEAT-NNN` or `BATCH-NNN` draft with explicit `Open Questions` for `/agentic-grill`. |
 | **Day-2 Intake** | `/agentic-fix` | **Diagnose & Draft only (zero coding):** isolates root cause and creates a `FIX-NNN` (with hotfix bypass) or `BATCH-NNN` draft with explicit `Open Questions` for `/agentic-grill`. |
+| **Optional Git Workflow** | `/agentic-git` | Centralized Git & release assistant using `atool git` guard rails (local-only & remote-safe branching, AI-authored Conventional Commits, SemVer releases, conflict-safe merges, and deployment prep). |
 
-### 3. Synchronizing Existing Projects After Updating `atool`
+### 3. Migrating an Existing (Brownfield) Project into SDD
+
+Already have a working codebase or legacy spec/PRD docs (e.g., `context/project.md`, `PRD.md`, `.cursorrules`)? Run `atool migrate` inside your repo:
+
+```bash
+# Dry-run scan first (zero file changes)
+atool migrate --scan-only
+
+# Non-destructive init + verbatim snapshot of legacy docs
+atool migrate --from context/project.md --agent antigravity,claude
+```
+
+Then run **`/agentic-migrate`** inside your AI coding agent. It inspects the real codebase + snapshotted legacy docs, drafts aligned SDD artifacts (`docs/context/project-context.md`, `docs/architecture/overview.md`, `.agentic/memory/*`, and a baseline `docs/roadmap/roadmap.yaml` with `origin: baseline` for shipped capabilities), surfaces every legacy-vs-code conflict under `## Open Questions & Ambiguities`, and pauses for `/agentic-grill` + explicit human approval.
+
+### 4. Synchronizing Existing Projects After Updating `atool`
 
 Already initialized a repo with an older version of `atool`? Update the CLI, then run **one command** inside your project to pull new core skills/templates/rules, non-destructively add new `.agentic/config.yaml` defaults, and recompile all enabled IDE/agent slash commands:
 
@@ -190,6 +207,7 @@ atool sync --upgrade
 ## Key `atool` CLI Commands
 
 - `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--no-git]` — Scaffold & configure a project
+- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--json]` — Scan an existing repository, initialize `.agentic/` non-destructively using smart stack/DB/UI detection, and snapshot legacy docs into `docs/context/raw-requirements.md`
 - `atool sync [--upgrade] [--force]` — Recompile `.agentic/core/` + `.agentic/custom/` into enabled agent adapters (detects outdated core assets; `--upgrade` upgrades first)
 - `atool upgrade [--force]` — Safely upgrade `.agentic/core/`, non-destructively migrate missing config defaults, and re-sync all adapters
 - `atool status [--json]` — View artifact approvals, drift warnings, and roadmap progress
@@ -197,6 +215,7 @@ atool sync --upgrade
 - `atool check [--phase <name>] [--spec <id>] [--json]` — Deterministic gate, spec/fix ambiguity check & SHA-256 drift validator (`0` ok, `2` warn/drift, `1` error)
 - `atool approve <project-context|database|design|roadmap|spec|fix|batch> [id] [--force]` — Explicitly approve an artifact (rejects if unchecked `Open Questions` remain unless `--force`)
 - `atool config show|get|set` — Inspect or update `.agentic/config.yaml`
+- `atool git status|preflight|init-branches|start|commit|version|merge|release|push|deploy-prep` — Optional Git guard rails, branching, Conventional Commits, SemVer releases, safe merges, and opt-in deployment prep
 - `atool roadmap validate|render|next|add|start|block|supersede|complete|sync-hashes` — Manage `roadmap.yaml`, Day-2 changes, and `ROADMAP.md`
 - `atool verify [spec-id] [--json]` — Execute configured `test`, `lint`, `typecheck`, `build` commands
 - `atool memory add|list` — Manage `.agentic/memory/` entries

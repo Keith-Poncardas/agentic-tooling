@@ -1,0 +1,35 @@
+# Architectural Decision Records (ADRs)
+
+> Durable engineering decisions for `agentic-tooling` (`atool`), seeded during v0.3.0 brownfield migration.
+
+## ADR-001: Zero-LLM Deterministic Python Helper CLI (2026-12-01)
+- **Tags:** `architecture`, `cli`
+- **Decision:** `atool` never invokes LLM APIs directly; all reasoning runs inside the developer's AI coding agent while Python handles scaffolding, SHA-256 hashing, drift checks, roadmap DAG validation, repo scanning, and adapter compilation deterministically.
+- **Rationale:** Zero API key management, 100% cross-platform reliability without `.sh`/`.ps1` duplication, and fast offline testability.
+
+## ADR-002: Layered `.agentic/core/` vs `.agentic/custom/` with SHA-256 Manifest (2026-12-01)
+- **Tags:** `upgrades`, `adapters`
+- **Decision:** Separate tool-managed core assets (`.agentic/core/`, tracked by SHA-256 hashes in `.agentic/manifest.json`) from user-owned overrides (`.agentic/custom/`) and wrap shared root files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`) in `<!-- ATOOL:BEGIN/END -->` marker blocks.
+- **Rationale:** Enables safe `atool upgrade` and brownfield adoption without silently clobbering developer edits or team instructions.
+
+## ADR-003: Strict Kebab-Case Skills + Antigravity Dual Skill/Workflow Emission (2026-12-01)
+- **Tags:** `adapters`, `antigravity`, `skills`
+- **Decision:** Standardize all built-in skill names on lowercase kebab-case (`/agentic-*`), keep YAML `description:` unwrapped on a single line, enforce Unix LF (`\n`) across all compiled adapter files, and have `AntigravityAdapter` emit both `.agents/skills/<name>/SKILL.md` and `.agents/workflows/<name>.md`.
+- **Rationale:** Standalone Antigravity IDE reads `.agents/workflows/*.md` for `/` slash-command autocomplete while Antigravity App/CLI read `.agents/skills/*/SKILL.md`; emitting both guarantees reliable discovery everywhere.
+
+## ADR-004: Day-2 Sanitize-Grill-Gate & Hard Ambiguity Lock (2026-12-04)
+- **Tags:** `workflow`, `day-2`
+- **Decision:** Enforce a strict boundary where `/agentic-feature` and `/agentic-fix` only sanitize and draft (`status: draft`, zero coding), while `atool approve spec|fix|batch` deterministically rejects approval if any unchecked `- [ ]` item remains under `## Open Questions & Ambiguities`.
+- **Rationale:** Prevents vague Day-2 prompts from bypassing architectural alignment and review discipline.
+
+## ADR-005: Brownfield Code-First Reconciliation & Baseline Roadmap Specs (2026-12-04)
+- **Tags:** `migration`, `brownfield`, `roadmap`
+- **Decision:** Support optional `origin: baseline` and `evidence:` fields on `IMPLEMENTED` specs in `docs/roadmap/roadmap.yaml`, paired with non-destructive `atool migrate` scanning/snapshotting and `/agentic-migrate` code-first reconciliation.
+- **Rationale:** Accurately captures already-shipped capabilities in brownfield repos without inventing fake retroactive `specs/*/verification.md` artifacts, while keeping full verification gates strict for all future specs.
+
+## ADR-006: Opt-In Git Workflow & Release Management Architecture (BATCH-001)
+
+- **Date:** 2026-12-04
+- **Tags:** git, release, architecture
+
+Opt-in via workflow.git.enabled (default false). Two-branch gitflow default (main + develop) with configurable github-flow; feature/fix/refactor/hotfix prefixes preserving custom feat/ configs; zero-LLM CLI with /agentic-git AI commit authoring; two-tier validation (fast lint/typecheck on commit, strict full verify on merge/release with no prod bypass); auto-synced SemVer manifests + annotated v-prefixed tags + default CHANGELOG.md; local --no-ff merge + guarded push + optional gh PR mode; explicit --deploy opt-in guard for deploy_dev/deploy_prod.

@@ -1,0 +1,333 @@
+metadata:
+  artifact: roadmap
+  status: draft
+  version: 1
+  updated_at: '2026-12-04T13:39:10Z'
+  upstream_hashes:
+    project_context: 8ce92ceabcd5064d8e430d7737e5c3c9d040d357a9e32017262b55de66869936
+phases:
+- id: PHASE-1
+  title: Core SDD Scaffolding & Multi-Agent Adapters (v0.1.0 Baseline)
+  milestone: Universal zero-LLM SDD CLI foundation with 6-phase workflow and 6 agent
+    adapters
+  status: IMPLEMENTED
+  specs:
+  - id: B1-S1
+    slug: core-cli-scaffolding-and-manifest
+    title: Core CLI Scaffolding, Config & Safe Manifest Upgrades
+    objective: Deliver `atool init`, `atool upgrade`, `.agentic/config.yaml` schema/stack
+      detection, and SHA-256 manifest tracking.
+    origin: baseline
+    evidence:
+    - src/agentic_tooling/cli.py
+    - src/agentic_tooling/config.py
+    - src/agentic_tooling/manifest.py
+    - src/agentic_tooling/commands/init_cmd.py
+    - src/agentic_tooling/commands/sync_cmd.py
+    - tests/test_init_and_upgrade.py
+    depends_on: []
+    acceptance_criteria:
+    - Greenfield and brownfield `atool init` scaffold `.agentic/`, `docs/`, and `specs/`
+      safely
+    - '`atool upgrade` updates unmodified core files without overwriting user customizations'
+    status: IMPLEMENTED
+    completed_at: '2026-12-01T08:00:00Z'
+  - id: B1-S2
+    slug: multi-agent-adapter-compiler
+    title: Multi-Agent Adapter Sync & Managed Marker Blocks
+    objective: Compile `.agentic/core/` + `.agentic/custom/` into Antigravity, Claude,
+      Cursor, Copilot, Gemini, and AGENTS.md with orphan pruning.
+    origin: baseline
+    evidence:
+    - src/agentic_tooling/adapters/base.py
+    - src/agentic_tooling/adapters/antigravity.py
+    - src/agentic_tooling/adapters/claude.py
+    - src/agentic_tooling/adapters/cursor.py
+    - src/agentic_tooling/adapters/copilot.py
+    - src/agentic_tooling/adapters/gemini.py
+    - src/agentic_tooling/adapters/generic.py
+    - tests/test_adapters_sync.py
+    depends_on:
+    - B1-S1
+    acceptance_criteria:
+    - All 6 adapters compile valid native configs and preserve existing prose outside
+      `ATOOL:BEGIN/END` markers
+    - Custom overrides win over core assets and disabled adapter files are pruned
+      cleanly
+    status: IMPLEMENTED
+    completed_at: '2026-12-01T08:00:00Z'
+  - id: B1-S3
+    slug: frontmatter-drift-roadmap-verify-memory
+    title: Frontmatter Drift Detection, Roadmap Engine, Verify & Memory
+    objective: Implement YAML frontmatter hashing, approval gates, DAG roadmap lifecycle,
+      `atool verify`, and Git-tracked memory CRUD.
+    origin: baseline
+    evidence:
+    - src/agentic_tooling/frontmatter.py
+    - src/agentic_tooling/roadmap.py
+    - src/agentic_tooling/memory.py
+    - src/agentic_tooling/commands/check_cmd.py
+    - src/agentic_tooling/commands/roadmap_cmd.py
+    - src/agentic_tooling/commands/verify_cmd.py
+    - src/agentic_tooling/commands/memory_cmd.py
+    - tests/test_frontmatter_drift.py
+    - tests/test_roadmap_lifecycle.py
+    - tests/test_verify_and_memory.py
+    - tests/test_cli_e2e.py
+    depends_on:
+    - B1-S1
+    acceptance_criteria:
+    - '`atool check` and `atool approve` detect unapproved gates and SHA-256 upstream
+      drift'
+    - '`atool roadmap` enforces DAG acyclicity, sequential locking, phase rollups,
+      and verification gates'
+    status: IMPLEMENTED
+    completed_at: '2026-12-01T08:00:00Z'
+- id: PHASE-2
+  title: Design Workflow, IDE Compliance & Plug-and-Play Installers (v0.1.x Baseline)
+  milestone: Pluggable UI/UX design skills, Agent Skills kebab-case/LF compliance,
+    Antigravity IDE workflows, and 1-line installers
+  status: IMPLEMENTED
+  specs:
+  - id: B2-S1
+    slug: pluggable-design-workflow-and-skill-import
+    title: Phase 4b Design Architecture & Pluggable Design Skills
+    objective: Add `/agentic-design`, `docs/design/references/`, `--no-design`, `--design-skill`,
+      `atool skill import --set-design`, and dynamic `design-preferences` rules.
+    origin: baseline
+    evidence:
+    - src/agentic_tooling/assets/core/skills/agentic-design/SKILL.md
+    - src/agentic_tooling/commands/skill_cmd.py
+    - tests/test_design_skills.py
+    depends_on:
+    - B1-S2
+    - B1-S3
+    acceptance_criteria:
+    - Supports built-in, imported, and external/global design skills plus `--no-design`
+      skip
+    - Dynamic `design-preferences` rule propagates to all enabled adapters and prunes
+      when cleared
+    status: IMPLEMENTED
+    completed_at: '2026-12-01T10:00:00Z'
+  - id: B2-S2
+    slug: kebab-case-ide-workflows-and-installers
+    title: Kebab-Case Skill Standard, Antigravity IDE Workflows & Plug-and-Play Installers
+    objective: Standardize kebab-case `/agentic-*` names, emit `.agents/workflows/*.md`
+      with Unix LF line endings, and provide 1-line `install.ps1`/`install.sh` scripts.
+    origin: baseline
+    evidence:
+    - install.ps1
+    - install.sh
+    - src/agentic_tooling/adapters/antigravity.py
+    - tests/test_adapters_sync.py
+    - tests/test_init_and_upgrade.py
+    depends_on:
+    - B1-S2
+    acceptance_criteria:
+    - All built-in skills compile to lowercase kebab-case with single-line descriptions
+      and LF line endings
+    - Antigravity adapter emits both `.agents/skills/*/SKILL.md` and `.agents/workflows/*.md`
+    status: IMPLEMENTED
+    completed_at: '2026-12-01T12:30:00Z'
+- id: PHASE-3
+  title: Day-2 Sanitize-Grill-Gate & Upgrade Sync (v0.2.0 Baseline)
+  milestone: Zero-ambiguity Day-2 feature/bug-fix loop, batch triage, hotfix bypass,
+    and seamless `atool upgrade` config migration
+  status: IMPLEMENTED
+  specs:
+  - id: B3-S1
+    slug: day2-brief-feature-fix-and-ambiguity-gate
+    title: Day-2 `atool brief`, `/agentic-feature`, `/agentic-fix` & Hard Ambiguity
+      Gate
+    objective: Introduce zero-LLM `atool brief`, Sanitize-Grill-Gate Day-2 skills,
+      `BATCH-NNN` triage, hotfix lock bypass, `roadmap add|sync-hashes`, and `sync
+      --upgrade`.
+    origin: baseline
+    evidence:
+    - src/agentic_tooling/brief.py
+    - src/agentic_tooling/commands/brief_cmd.py
+    - src/agentic_tooling/assets/core/skills/agentic-feature/SKILL.md
+    - src/agentic_tooling/assets/core/skills/agentic-fix/SKILL.md
+    - src/agentic_tooling/assets/core/skills/agentic-grill/SKILL.md
+    - tests/test_day2_changes.py
+    depends_on:
+    - B1-S3
+    - B2-S2
+    acceptance_criteria:
+    - '`atool approve spec|fix|batch` deterministically blocks approval while `- [
+      ]` open questions remain'
+    - '`atool brief --json` and `atool roadmap add|sync-hashes` support single and
+      batch Day-2 workflows'
+    status: IMPLEMENTED
+    completed_at: '2026-12-04T00:53:20Z'
+- id: PHASE-4
+  title: Brownfield Project Migration & Self-Dogfooding (v0.3.0 Baseline)
+  milestone: First-class existing-project migration CLI + skill, baseline roadmap
+    support, and self-dogfooded SDD workspace in agentic-tooling
+  status: IMPLEMENTED
+  specs:
+  - id: B4-S1
+    slug: brownfield-migrate-cli-skill-and-baseline-roadmap
+    title: Deterministic `atool migrate` Scanner, `/agentic-migrate` Skill & Baseline
+      Roadmaps
+    objective: 'Add zero-LLM brownfield scanning, idempotent legacy context snapshotting,
+      `origin: baseline` roadmap support, `/agentic-migrate`, and dogfood on `agentic-tooling`.'
+    origin: baseline
+    evidence:
+    - src/agentic_tooling/migrate.py
+    - src/agentic_tooling/commands/migrate_cmd.py
+    - src/agentic_tooling/assets/core/skills/agentic-migrate/SKILL.md
+    - src/agentic_tooling/roadmap.py
+    - tests/test_migrate.py
+    - docs/context/project-context.md
+    - docs/roadmap/roadmap.yaml
+    depends_on:
+    - B3-S1
+    acceptance_criteria:
+    - '`atool migrate --scan-only` inspects stack/DB/UI/legacy docs/AI configs without
+      mutating disk'
+    - '`atool migrate --from` snapshots legacy context idempotently and initializes
+      `.agentic/` non-destructively'
+    - '`roadmap.yaml` validates and renders `origin: baseline` specs with `[BASELINE]`
+      badge and `evidence` paths'
+    status: IMPLEMENTED
+    completed_at: '2026-12-04T10:15:00Z'
+- id: PHASE-5
+  title: Ecosystem Distribution & Extended Migration Ergonomics (v0.4.0+ Planned)
+  milestone: Streamlined distribution, CI/PyPI publishing, and deeper brownfield rule
+    import helpers
+  status: PLANNED
+  specs:
+  - id: P5-S1
+    slug: legacy-ai-rules-importer
+    title: Opt-In Legacy AI Rules Importer (`atool migrate --import-rules`)
+    objective: Convert detected `.cursorrules`, `.windsurfrules`, and `.clinerules`
+      into structured `.agentic/custom/rules/*.md` files with frontmatter and sync
+      across agents.
+    depends_on:
+    - B4-S1
+    acceptance_criteria:
+    - Opt-in `--import-rules` converts legacy rule files non-destructively into `.agentic/custom/rules/`
+    - Original legacy rule files remain untouched and imported rules compile cleanly
+      via `atool sync`
+    status: PLANNED
+  - id: P5-S2
+    slug: github-ci-and-pypi-release-pipeline
+    title: Automated GitHub Actions CI & PyPI Release Workflow
+    objective: Add cross-platform GitHub Actions CI (Windows, macOS, Linux; Python
+      3.11–3.13) running ruff, pytest, wheel verification, and tagged release publishing.
+    depends_on:
+    - B4-S1
+    acceptance_criteria:
+    - CI matrix passes ruff, pytest, and hatchling wheel build across Linux, macOS,
+      and Windows
+    - Wheel verification test asserts zero `.agentic/` or adapter files leak into
+      built distributions
+    status: PLANNED
+- id: GIT-WORKFLOW
+  title: Optional Git Workflow & Release Management
+  milestone: Opt-in end-to-end Git guard rails, branching, Conventional Commits, SemVer
+    releases, and deployment prep
+  status: IMPLEMENTED
+  specs:
+  - id: FEAT-001
+    kind: feature
+    slug: opt-in-git-workflow-config-repository-guard-rails-preflight
+    title: Opt-In Git Workflow Config, Repository Guard Rails & Preflight
+    objective: 'Extend workflow.git config schema (opt-in enabled: false, gitflow/github-flow,
+      prefixes, remote, versioning, deploy hooks) and deliver deterministic repository
+      guard rails via atool git status and atool git preflight.'
+    depends_on: []
+    status: IMPLEMENTED
+    acceptance_criteria:
+    - workflow.git.enabled defaults to false and migrates non-destructively via atool
+      upgrade
+    - Preflight detects missing Git binary, non-Git dir, unborn/empty commit history,
+      dirty working tree, current branch, and local-only vs configured remote (origin)
+    - Local-only repos work cleanly without remotes while remote operations fail fast
+      with actionable error messages when origin is absent
+    started_at: '2026-12-04T10:50:08Z'
+    completed_at: '2026-12-04T11:02:08Z'
+  - id: FEAT-002
+    kind: feature
+    slug: automated-branch-management-production-branch-protection
+    title: Automated Branch Management & Production Branch Protection
+    objective: Implement atool git start to create/switch feature/, fix/, refactor/,
+      and hotfix/ branches from the proper base branch (develop vs main) while blocking
+      dirty-tree switches and direct work on production.
+    depends_on:
+    - FEAT-001
+    status: IMPLEMENTED
+    acceptance_criteria:
+    - feature/, fix/, and refactor/ branches root from develop (gitflow) or main (github-flow);
+      hotfix/ always roots from main
+    - Refuses branch creation/switching when working tree has uncommitted changes
+      and prevents direct feature/fix work on production branch
+    - Preserves backward compatibility with existing workflow.git.feature_branch_prefix
+      (e.g., feat/) and atool roadmap start
+    started_at: '2026-12-04T11:02:09Z'
+    completed_at: '2026-12-04T11:15:36Z'
+  - id: FEAT-003
+    kind: feature
+    slug: standardized-conventional-commits-pre-commit-validation
+    title: Standardized Conventional Commits & Pre-Commit Validation
+    objective: Implement atool git commit with Conventional Commit validation/formatting
+      (feat, fix, refactor, docs, test, chore, perf), two-tier lightweight pre-commit
+      checks, production-branch protection, and local-only safety.
+    depends_on:
+    - FEAT-001
+    - FEAT-002
+    status: IMPLEMENTED
+    acceptance_criteria:
+    - Validates Conventional Commit header/scope/breaking format and supports interactive
+      builder or deterministic diff-summary fallback
+    - Blocks unguarded commits directly on protected production branch and runs configured
+      lint/typecheck checks (with --no-verify allowed only on non-prod branches)
+    - Commits cleanly in local-only repos without requiring any remote
+    started_at: '2026-12-04T11:15:36Z'
+    completed_at: '2026-12-04T11:28:59Z'
+  - id: FEAT-004
+    kind: feature
+    slug: semver-versioning-safe-merge-engine-hotfix-release-management
+    title: SemVer Versioning, Safe Merge Engine, Hotfix & Release Management
+    objective: Implement atool git version, atool git merge, and atool git release
+      for SemVer calculation, multi-ecosystem manifest & CHANGELOG.md syncing, v-prefixed
+      release/pre-release tags, strict verify-gated merges, safe conflict handling,
+      optional PR mode, and guarded remote pushes.
+    depends_on:
+    - FEAT-002
+    - FEAT-003
+    status: IMPLEMENTED
+    acceptance_criteria:
+    - Calculates SemVer MAJOR.MINOR.PATCH and pre-release bumps from Conventional
+      Commits, syncs detected version files + CHANGELOG.md, and tags pre-releases
+      on develop vs production releases on main
+    - Enforces full atool verify before merges/releases with zero bypass on production,
+      aborts merge conflicts safely without discarding work, and back-merges hotfixes
+      into develop
+    - 'Supports local --no-ff merges + guarded --push (blocking if remote missing)
+      plus optional merge_mode: pr via gh CLI'
+    started_at: '2026-12-04T11:29:00Z'
+    completed_at: '2026-12-04T11:41:39Z'
+  - id: FEAT-005
+    kind: feature
+    slug: deployment-prep-dynamic-agent-rules-agentic-git-skill-integration
+    title: Deployment Prep, Dynamic Agent Rules & /agentic-git Skill Integration
+    objective: Implement atool git deploy-prep (explicit --deploy opt-in only), dynamic
+      git-workflow adapter rule compilation/pruning across all 6 agents when enabled,
+      the /agentic-git core skill, and end-to-end documentation & tests.
+    depends_on:
+    - FEAT-001
+    - FEAT-002
+    - FEAT-003
+    - FEAT-004
+    status: IMPLEMENTED
+    acceptance_criteria:
+    - atool git release never auto-deploys by default; deployment runs only when --deploy
+      is passed and commands.deploy_dev/deploy_prod is configured
+    - atool sync compiles dynamic git-workflow rules across all 6 adapters when workflow.git.enabled
+      is true and prunes them cleanly when false
+    - /agentic-git core skill compiles across all adapters (including Antigravity
+      workflows) and orchestrates AI commit authoring with atool git CLI
+    started_at: '2026-12-04T11:41:40Z'
+    completed_at: '2026-12-04T11:58:55Z'

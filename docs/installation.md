@@ -85,14 +85,23 @@ For database-free & UI-free projects (CLI tools, libraries, SDKs):
 atool init my-cli --no-db --no-design --agent antigravity,claude --non-interactive
 ```
 
-### Brownfield (Existing Repository)
+### Brownfield (Existing Repository Migration)
+
+For existing codebases with legacy docs, PRDs, or existing AI configs, prefer `atool migrate`:
 
 ```bash
 cd /path/to/existing-repo
-atool init --here --agent claude,copilot
+# Preview detected stack, DB/UI recommendations, legacy docs, and AI configs (no writes)
+atool migrate --scan-only
+
+# Non-destructively initialize `.agentic/` and snapshot legacy docs verbatim
+atool migrate --from context/project.md --agent antigravity,claude
 ```
 
+Or use `atool init --here --agent claude,copilot` for minimal scaffolding without repo migration scanning.
+
 Brownfield safety guarantees:
-- Existing application code is **never touched**.
-- Common manifests (`pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml`) are inspected to suggest `commands.test`, `commands.lint`, `commands.typecheck`, and `commands.build` in `.agentic/config.yaml`.
+- Existing application code and original legacy docs are **never overwritten or deleted**.
+- Legacy context docs passed via `--from` are snapshotted verbatim with SHA-256 provenance into `docs/context/raw-requirements.md` (idempotent on re-runs).
+- Common manifests (`pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml`, schema/ORM files, UI configs) are inspected to suggest `commands.*`, `workflow.database.enabled`, and `workflow.design.enabled` in `.agentic/config.yaml`.
 - Pre-existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `.github/copilot-instructions.md` files keep all existing prose outside the `<!-- ATOOL:BEGIN --> ... <!-- ATOOL:END -->` managed block.

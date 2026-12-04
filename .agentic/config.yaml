@@ -1,0 +1,45 @@
+# Agentic Tooling (atool) project configuration
+# Edit safely — preserved across 'atool upgrade'. Run 'atool sync' after changing agents.
+
+project:
+  name: agentic-tooling
+  description: ''
+agents:
+  enabled:
+  - antigravity
+  - claude
+workflow:
+  database:
+    enabled: false
+    paradigm: auto
+  design:
+    enabled: false
+    preferred_skill: ''
+    framework: auto
+  roadmap:
+    allow_parallel_specs: false
+  git:
+    enabled: true
+    strategy: gitflow
+    production_branch: main
+    development_branch: develop
+    branch_per_spec: false
+    branch_prefix: spec/
+    feature_branch_prefix: feat/
+    fix_branch_prefix: fix/
+    refactor_branch_prefix: refactor/
+    hotfix_branch_prefix: hotfix/
+    remote: origin
+    merge_mode: local
+    tag_prefix: v
+    changelog: true
+    version_files: []
+    deploy:
+      auto_deploy: false
+commands:
+  test: uv run pytest
+  lint: uv run ruff check src tests
+  typecheck: ''
+  build: ''
+  deploy_dev: ''
+  deploy_prod: ''

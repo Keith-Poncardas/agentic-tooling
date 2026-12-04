@@ -4,12 +4,24 @@
 
 ---
 
-## Phase 1 — Initialize & Configure
+## Phase 1 — Initialize & Configure (or Migrate an Existing Project)
+
+For **greenfield** repositories:
 
 ```bash
 atool init my-app --agent antigravity,claude
 cd my-app
 ```
+
+For **existing (brownfield)** repositories with existing source code, legacy specs/PRDs, or existing AI configs:
+
+```bash
+cd existing-app
+atool migrate --scan-only
+atool migrate --from context/project.md --agent antigravity,claude
+```
+
+Then run **`/agentic-migrate`** inside your AI coding agent. It reads `atool migrate --json`, reconciles legacy docs against the actual codebase (**code-first ground truth**), surfaces every legacy-vs-code discrepancy under `## 8. Open Questions & Ambiguities` in `docs/context/project-context.md`, drafts `docs/architecture/overview.md` and `.agentic/memory/*`, and builds a baseline `docs/roadmap/roadmap.yaml` + `ROADMAP.md` marking shipped capabilities as `IMPLEMENTED` with `origin: baseline` and `evidence:` paths. All migrated artifacts start as `status: draft` until you refine/approve them via `/agentic-grill` and `atool approve`.
 
 Review `.agentic/config.yaml` and confirm your `commands.{test,lint,typecheck,build}` values.
 
@@ -142,3 +154,21 @@ Once your MVP is underway or shipped, you do not need to re-run Phases 2–5—y
 1. **Diagnose & Draft Only (zero coding):** Runs `atool brief --json` + `atool check --phase fix --json`, inspects actual code/tests/logs to isolate root cause, and writes `specs/FIX-NNN-<slug>/fix.md` (`status: draft`, hotfix sequential-lock bypass) or `docs/changes/BATCH-NNN-<slug>.md` with Verbatim Raw Report, Root Cause Analysis, Surgical Fix Plan, Regression Test Plan, and `## Open Questions & Ambiguities`.
 2. **Grill & Approve (`/agentic-grill <FIX-NNN | BATCH-NNN>`):** Resolves every open question and stamps `atool approve fix FIX-NNN` (or `atool approve batch BATCH-NNN` + queues `FIX-001..N`). If 0 open questions exist, confirm immediate approval right away.
 3. **Surgical Patch, Regression Test & Memory Lesson:** Run `/agentic-implement FIX-NNN` (hard-gated on `status: approved`), then `/agentic-verify FIX-NNN` (runs `atool verify`, writes `verification.md`, stamps `IMPLEMENTED` after sign-off, and records the root-cause takeaway via `atool memory add lessons`).
+
+---
+
+## Optional Module — Git Workflow & Release Management (`/agentic-git` & `atool git`)
+
+Opt in per project via `atool init --git-workflow`, `atool migrate --git-workflow`, or:
+
+```bash
+atool config set workflow.git.enabled true
+```
+
+Enabling `workflow.git.enabled: true` automatically compiles dynamic `git-workflow` rules across all enabled AI agent adapters (and prunes them cleanly if disabled).
+
+- **Local-Only & Remote Guard Rails:** `atool git status` and `atool git preflight` verify repo validity, commit history, clean working tree, branch protection, and `local-only` vs `remote-connected` (`origin`) mode—allowing full local branching/committing without remotes while failing fast with actionable errors if a remote push is attempted without `origin`.
+- **Standardized Branching (`atool git start`):** Creates `feature/`, `fix/`, `refactor/` from `develop` (auto-bootstrapping `develop` from `main` in `gitflow`, or off `main` in `github-flow`) and `hotfix/` directly from `main`.
+- **Conventional Commits (`atool git commit` / `/agentic-git`):** Validates `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, blocks unguarded commits on `main`, and runs lightweight `lint`/`typecheck` checks.
+- **SemVer Releases & Conflict-Safe Merges (`atool git version|merge|release|push`):** Computes `MAJOR.MINOR.PATCH` + pre-release bumps (`develop` pre-releases vs `main` prod releases), syncs manifests + `CHANGELOG.md`, tags `v`-prefixed releases, requires full `atool verify` + `--confirm-prod` for production, aborts merge conflicts cleanly without data loss, and back-merges hotfixes into `develop`.
+- **Safe Opt-In Deployment Prep (`atool git deploy-prep`):** Verifies branch separation, SemVer tag on `HEAD`, and passing checks without ever auto-deploying unless `--deploy` (and `--confirm-prod` for prod) is explicitly passed and `commands.deploy_dev` / `commands.deploy_prod` is configured.

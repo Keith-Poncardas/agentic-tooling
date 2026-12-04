@@ -1,3 +1,5 @@
+> **Archived Historical Specification (v0.1):** This document was migrated into the canonical SDD workspace in `v0.3.0`. Its full verbatim snapshot is preserved in [`docs/context/raw-requirements.md`](../docs/context/raw-requirements.md), and the active, code-aligned source of truth is now [`docs/context/project-context.md`](../docs/context/project-context.md) (with architecture in [`docs/architecture/overview.md`](../docs/architecture/overview.md) and baseline/planned roadmap in [`docs/roadmap/ROADMAP.md`](../docs/roadmap/ROADMAP.md)).
+
 # Project Specification: `agentic-tooling` (`atool`)
 
 ## Vision

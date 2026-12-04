@@ -14,8 +14,9 @@ All inspection/check commands support `--json` for deterministic consumption by 
 
 ## `atool` CLI Reference
 
-### Initialization, Sync & Upgrade
-- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--branch-per-spec] [--no-git] [--non-interactive] [--force] [--json]`
+### Initialization, Migration, Sync & Upgrade
+- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--branch-per-spec] [--git-workflow] [--no-git] [--non-interactive] [--force] [--json]`
+- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--design-skill <name>] [--git-workflow] [--no-git] [--non-interactive] [--json]`
 - `atool sync [--upgrade] [--force] [--json]`
 - `atool upgrade [--force] [--json]`
 
@@ -29,6 +30,18 @@ All inspection/check commands support `--json` for deterministic consumption by 
 - `atool config show [--json]`
 - `atool config get <dotted.key> [--json]`
 - `atool config set <dotted.key> <value> [--sync/--no-sync] [--json]`
+
+### Optional Git Workflow & Release Management
+- `atool git status [--json]`
+- `atool git preflight [--remote <name>] [--require-commits] [--require-clean] [--require-remote] [--forbid-prod] [--forbid-detached] [--json]`
+- `atool git init-branches [--json]`
+- `atool git start <feature|fix|refactor|hotfix> <name> [--base <branch>] [--json]`
+- `atool git commit [-m "<msg>"] [--type ... --scope ... --description ...] [--breaking] [--auto] [--all/-a] [--no-verify] [--allow-prod] [--dry-run] [--json]`
+- `atool git version [--bump auto|major|minor|patch] [--pre alpha|beta|rc] [--json]`
+- `atool git merge [--source <branch>] [--target <branch>] [--confirm-prod] [--delete-branch] [--push] [--pr] [--json]`
+- `atool git release [--bump auto|major|minor|patch] [--pre alpha|beta|rc] [--confirm-prod] [--no-changelog] [--push] [--deploy] [--dry-run] [--json]`
+- `atool git push [--remote <name>] [--tags] [--json]`
+- `atool git deploy-prep [--env dev|prod] [--deploy] [--confirm-prod] [--json]`
 
 ### Roadmap Lifecycle & Day-2 Changes
 - `atool roadmap validate [--json]`
@@ -64,5 +77,7 @@ All inspection/check commands support `--json` for deterministic consumption by 
 | `/agentic-plan` | 6b | System Planner | `specs/<id>-<slug>/plan.md`, `tasks.md` |
 | `/agentic-implement` | 6c / Day-2 | Implementation Engineer | Application source code & tests (Full-SDD `tasks.md`, Fast-Track `spec.md`, or surgical `fix.md`) |
 | `/agentic-verify` | 6d / Day-2 | Verification Reviewer | `specs/<id>-<slug>/verification.md` + `IMPLEMENTED` stamp (+ memory lesson for `FIX-*`) |
+| `/agentic-migrate` | Brownfield | Analyst / Planner | Scans existing codebase (`atool migrate --json`), drafts aligned `project-context.md`, `architecture/overview.md`, memory, and baseline `roadmap.yaml` (`origin: baseline`) |
 | `/agentic-feature` | 7 (Day-2 Intake) | Analyst / Planner | Sanitized `specs/FEAT-NNN-<slug>/spec.md` or `docs/changes/BATCH-NNN-<slug>.md` draft (zero coding) |
 | `/agentic-fix` | 7 (Day-2 Intake) | Diagnostics / Analyst | Sanitized `specs/FIX-NNN-<slug>/fix.md` or `docs/changes/BATCH-NNN-<slug>.md` draft (zero coding) |
+| `/agentic-git` | 7 (Optional Git) | Git & Release Manager | Guarded branching, AI-authored Conventional Commits, SemVer releases, conflict-safe merges & deploy prep via `atool git` |
