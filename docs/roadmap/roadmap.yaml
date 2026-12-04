@@ -331,3 +331,20 @@ phases:
       workflows) and orchestrates AI commit authoring with atool git CLI
     started_at: '2026-12-04T11:41:40Z'
     completed_at: '2026-12-04T11:58:55Z'
+- id: FIXES
+  title: Bug Fixes & Maintenance
+  milestone: Verified bug fixes and regression safeguards.
+  status: IMPLEMENTED
+  specs:
+  - id: FIX-001
+    kind: fix
+    slug: add-optional-git-workflow-operating-guide-to-readme-md
+    title: Add Optional Git Workflow Operating Guide to README.md
+    objective: README.md lacks step-by-step operating instructions for the Optional
+      Git Workflow -> add a dedicated operating guide covering opt-in setup, /agentic-git
+      usage, atool git command cheat sheet, local-only vs remote guard rails, and
+      gitflow vs github-flow
+    depends_on: []
+    status: IMPLEMENTED
+    started_at: '2026-12-04T14:42:55Z'
+    completed_at: '2026-12-04T14:58:19Z'
