@@ -19,6 +19,7 @@ Adopt the **System Planner** role (`.agentic/core/agents/system-planner.md`).
    atool roadmap start <spec-id>
    ```
    *(If the developer explicitly requests parallel work, pass `--allow-parallel`. If `workflow.git.branch_per_spec` is `true`, `atool` automatically checks out `spec/<id>-<slug>`.)*
+   - **Team Mode (`workflow.mode: team`):** Run `atool team deps <spec-id> --json` first to verify upstream contracts and shared `foundation_spec` readiness, and read `docs/team/features/<spec-id>.yaml` plus every consumed/provided `docs/team/contracts/<id>.md` so `spec.md` explicitly honors declared boundaries and contracts.
 
 ## Draft `specs/<spec-id>-<slug>/spec.md`
 1. Read `docs/context/project-context.md`, `docs/database/` (if enabled), `docs/design/design-system.md` (if enabled), `docs/roadmap/roadmap.yaml`, and `.agentic/memory/`.

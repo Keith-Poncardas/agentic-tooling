@@ -28,6 +28,7 @@ Adopt the **Implementation Engineer** role (`.agentic/core/agents/implementation
 2. For UI-scoped tasks or UI bug fixes, strictly follow `docs/design/design-system.md`, `docs/design/tokens.json`, and any configured `workflow.design.preferred_skill`.
 3. Implement unit/integration/regression tests covering every acceptance or verification criterion.
 4. Run local configured checks (`atool verify <id> --json`) during development and fix regressions immediately.
+   - **Team Mode (`workflow.mode: team`):** Also run `atool team check <id> --context dev --json` to verify edits stay inside declared `owned_paths`, do not modify read-only `shared_resources` or another developer's migrations, and have zero upstream contract drift.
 5. **Handling Blockers:** If you discover an unresolved dependency, conflicting requirement, or external blocker, do **not** invent a silent workaround—run:
    ```bash
    atool roadmap block <id> --reason "<concise blocker explanation>"

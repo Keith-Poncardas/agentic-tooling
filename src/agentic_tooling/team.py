@@ -211,8 +211,14 @@ def ensure_team_workspace(
     paths: ProjectPaths,
     *,
     seed_from_git: bool = False,
+    config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Non-destructively scaffold `docs/team/` directories and starter `roster.yaml`."""
+    """Non-destructively scaffold `docs/team/` directories, starter `roster.yaml`, and `architecture-map.yaml`."""
+    from agentic_tooling.team_boundaries import (
+        save_architecture_map,
+        starter_architecture_map_data,
+    )
+
     created_dirs: list[str] = []
     created_files: list[str] = []
     seeded_member: TeamMember | None = None
@@ -237,6 +243,10 @@ def ensure_team_workspace(
                 initial_members.append(seeded_member)
         save_roster(paths, _starter_roster_data(initial_members))
         created_files.append(paths.team_roster_file.relative_to(paths.root).as_posix())
+
+    if not paths.team_architecture_map_file.exists():
+        save_architecture_map(paths, starter_architecture_map_data(paths=paths, config=config))
+        created_files.append(paths.team_architecture_map_file.relative_to(paths.root).as_posix())
 
     return {
         "created_dirs": created_dirs,

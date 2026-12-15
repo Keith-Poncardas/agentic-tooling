@@ -180,15 +180,16 @@ def roadmap_complete(
     """Validate `verification.md`, stamp spec `IMPLEMENTED`, roll up phase, and render `ROADMAP.md`."""
     try:
         paths = get_project_paths()
-        res = complete_spec(paths, spec_id=spec_id, force=force)
-    except (ProjectNotInitializedError, RoadmapError) as exc:
+        config = load_config(paths.config_file)
+        res = complete_spec(paths, spec_id=spec_id, force=force, config=config)
+    except (ProjectNotInitializedError, ConfigError, RoadmapError) as exc:
         fail(str(exc), as_json=as_json)
 
     if as_json:
         emit_json({"status": "ok", **res.to_dict()})
         return
     console.print(
-        f"[bold green]Completed[/bold green] [cyan]{res.spec_id}[/cyan] -> [bold]IMPLEMENTED[/bold] "
+        f"[bold green]Completed[/bold green] [cyan]{res.spec_id}[/cyan] -> [bold]{res.status}[/bold] "
         f"(phase {res.phase_id}: {res.phase_status})"
     )
 

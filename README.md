@@ -80,7 +80,7 @@ flowchart TD
 - **Living Development Roadmap:** Machine-readable `docs/roadmap/roadmap.yaml` with DAG validation, sequential locking, automatic phase rollups, and auto-rendered `docs/roadmap/ROADMAP.md`.
 - **Pluggable UI/UX Design Skills & Custom Design Context:** Supports built-in `/agentic-design`, importing external/team design skills via `atool skill import <path> --set-design`, delegating to already-installed global agent skills (`--design-skill frontend-design`), and ingesting custom references dropped into `docs/design/references/`—or skipping cleanly with `--no-design` for UI-free apps.
 - **Optional Git Workflow & Release Management (`atool git` + `/agentic-git`):** 100% opt-in (`--git-workflow` or `workflow.git.enabled: true`) end-to-end Git guard rails (`local-only` vs `remote-connected`, dirty-tree & prod-branch protection), standardized branching (`feature/`, `fix/`, `refactor/`, `hotfix/`), Conventional Commits, SemVer manifest/changelog/tag releases, conflict-safe merges with hotfix back-merge, and opt-in deployment prep.
-- **Optional Development Modes & Team Roster (`workflow.mode: individual | team`, `atool team`):** 100% opt-in Team Mode (`--mode team` / `--team` or `atool team init`) alongside a zero-overhead Individual Mode default, with non-destructive mode switching, Git-tracked `docs/team/roster.yaml` (`lead`, `developer`, `shared-owner`, optional squad), and deterministic developer identity resolution (`--dev` → `ATOOL_DEVELOPER` → `git config user.email`).
+- **Optional Multi-Developer & Team Development Mode (`workflow.mode: individual | team`, `atool team` + `/agentic-team`):** 100% opt-in Team Mode (`--mode team` / `--team` or `atool team init`) alongside a zero-overhead Individual Mode default. Establishes disjoint module & file/directory ownership (`docs/team/architecture-map.yaml`), read-only shared resources & DB migration governance, versioned cross-feature contracts (`docs/team/contracts/<id>.md`) with SHA-256 drift locks, low-conflict isolated per-spec assignments (`docs/team/features/<spec-id>.yaml`), contract-first parallel execution, configurable boundary guards (`strict | warn | off`), 6-state integration tracking (`PENDING INTEGRATION` → `INTEGRATION COMPLETED` gated on `integration.md`), centralized `docs/team/BOARD.md`, developer views (`atool team my-work`), and dynamic `team-workflow` adapter rules auto-pruned in Individual Mode.
 - **Git-Tracked Memory System:** Structured Markdown files under `.agentic/memory/` (`decisions.md`, `conventions.md`, `glossary.md`, `lessons-learned.md`) with `atool memory add|list`.
 
 ---
@@ -163,6 +163,7 @@ atool init --here --agent antigravity,claude,cursor
 | **Day-2 Intake** | `/agentic-feature` | **Sanitize & Draft only (zero coding):** runs `atool brief --json` + impact scan and creates a `FEAT-NNN` or `BATCH-NNN` draft with explicit `Open Questions` for `/agentic-grill`. |
 | **Day-2 Intake** | `/agentic-fix` | **Diagnose & Draft only (zero coding):** isolates root cause and creates a `FIX-NNN` (with hotfix bypass) or `BATCH-NNN` draft with explicit `Open Questions` for `/agentic-grill`. |
 | **Optional Git Workflow** | `/agentic-git` | Centralized Git & release assistant using `atool git` guard rails (local-only & remote-safe branching, AI-authored Conventional Commits, SemVer releases, conflict-safe merges, and deployment prep). |
+| **Optional Team Mode** | `/agentic-team` | Multi-developer architecture & coordination assistant (roster, `architecture-map.yaml` boundaries, cross-feature contracts, conflict-free `atool team assign`, boundary checks, `BOARD.md`, and `integration.md` sign-off). |
 
 ### 3. Migrating an Existing (Brownfield) Project into SDD
 
@@ -260,31 +261,69 @@ Use `/agentic-git` inside Antigravity, Claude Code, Cursor, Copilot, or Gemini C
 - **Zero-Data-Loss Conflict Handling:** Any merge conflict immediately triggers `git merge --abort`, restores your branch cleanly, and lists conflicting files for safe manual resolution.
 - **Zero Auto-Deploy:** `atool git release` and `atool git deploy-prep` stop at "tagged & deployment-ready" unless you explicitly pass `--deploy` (plus `--confirm-prod` for production) and have configured `commands.deploy_dev` / `commands.deploy_prod`.
 
-### 6. Optional Individual vs. Team Mode (`atool team`)
+### 6. Optional Multi-Developer & Team Development Mode (`atool team` + `/agentic-team`)
 
-Projects default to lightweight **Individual Mode** (`workflow.mode: individual`), creating zero `docs/team/` files so solo developers experience no extra overhead. When collaborating across multiple developers or squads, opt in to **Team Mode** during initialization, migration, or anytime later:
+Projects default to lightweight **Individual Mode** (`workflow.mode: individual`), creating zero `docs/team/` files and zero team rules so solo developers experience no extra overhead. When collaborating across multiple developers or squads, opt in to **Team Mode** to distribute features **at the architectural and specification level** before coding begins.
+
+#### A. Enable Team Mode (Opt-In)
 
 ```bash
-# Enable at initialization or brownfield migration
+# New greenfield project
 atool init my-project --agent antigravity,claude --team
+
+# Existing (brownfield) project
 atool migrate --mode team
 
-# Or enable on an already-initialized repository (non-destructive)
-atool team init                 # sets workflow.mode = team, scaffolds docs/team/roster.yaml (seeds lead from git config)
-atool team mode individual      # switch back to Individual Mode without deleting docs/team/
-
-# Manage the Git-tracked team roster (docs/team/roster.yaml)
-atool team member add dev-a --name "Alice" --role developer --email "alice@example.com" --team auth
-atool team member add dev-b --name "Bob" --role shared-owner --email "bob@example.com" --team platform
-atool team member list [--role developer] [--team auth]
-atool team member remove dev-b
-
-# Inspect mode, roster & resolved active developer (--dev -> ATOOL_DEVELOPER -> git config user.email)
-atool team status [--dev dev-a] [--json]
-atool team whoami [--dev dev-a] [--json]
+# Already-initialized project (non-destructive)
+atool team init                 # sets workflow.mode = team, scaffolds docs/team/ (seeds lead from git config)
+atool team mode individual      # switch back to Individual Mode (preserves docs/team/, prunes team-workflow rule)
 ```
 
-*(Team settings under `workflow.team.*`—`boundary_enforcement`, `allow_parallel_across_owners`, `max_active_per_developer`, `require_integration_gate`, `auto_branch_per_feature`—migrate non-destructively via `atool upgrade` and can be adjusted with `atool config set`.)*
+Enabling `workflow.mode: team` automatically compiles dynamic `team-workflow` rules across all enabled AI agents (and prunes them automatically if you switch back to `individual`).
+
+#### B. End-to-End Architecture-First Team Lifecycle
+
+```mermaid
+flowchart LR
+    T0["0. atool team init + member add"] --> T1["1. /agentic-team architect -> architecture-map.yaml + approve"]
+    T1 --> T2["2. atool team contract new -> approve contract"]
+    T2 --> T3["3. atool team assign + deps (contract-first unlock)"]
+    T3 --> T4["4. Parallel Dev (distinct owners) + atool team check"]
+    T4 --> T5["5. /agentic-verify -> PENDING INTEGRATION"]
+    T5 --> T6["6. specs/<id>/integration.md -> atool team integrate -> INTEGRATION COMPLETED"]
+```
+
+#### C. Operating via AI Agent (`/agentic-team`)
+
+Use `/agentic-team` inside Antigravity, Claude Code, Cursor, Copilot, or Gemini CLI to partition modules, author contracts, assign specs without overlaps, audit boundary compliance, and verify cross-feature integration:
+
+```text
+/agentic-team architect          # Partition modules, shared resources & DB schemas in docs/team/architecture-map.yaml
+/agentic-team contract auth-api  # Author & approve docs/team/contracts/auth-api.md
+/agentic-team assign             # Distribute specs into isolated docs/team/features/<spec-id>.yaml files
+/agentic-team check FEAT-002     # Verify working-tree edits against declared boundaries & contract hashes
+/agentic-team board              # Refresh docs/team/BOARD.md & review integration queue
+/agentic-team integrate FEAT-002 # Audit specs/FEAT-002-*/integration.md and stamp INTEGRATION COMPLETED
+```
+
+#### D. Complete Terminal CLI Cheat Sheet (`atool team`)
+
+| Step | Command | What Happens |
+|---|---|---|
+| **Mode & Status** | `atool team init` / `atool team mode <individual\|team>` / `atool team status [--dev <id>]` | Switches modes non-destructively, scaffolds `docs/team/` (`roster.yaml`, `architecture-map.yaml`), and inspects roster/contracts/active developer. |
+| **Roster & Identity** | `atool team member add\|list\|remove` / `atool team whoami [--dev <id>]` | Manages `docs/team/roster.yaml` (`lead`, `developer`, `shared-owner`, optional `--team` squad) and resolves identity (`--dev` → `ATOOL_DEVELOPER` → `git config user.email`). |
+| **Contracts** | `atool team contract new <id> --owner <dev>` / `atool team contract list` / `atool approve contract <id>` | Creates & lists versioned `docs/team/contracts/<id>.md` files and locks approval with the Hard Ambiguity Gate + SHA-256 drift tracking. |
+| **Boundaries & Assign** | `atool approve architecture-map` / `atool team assign <spec> --owner <dev> [--module <mod>]` / `atool team validate` | Validates disjoint file/dir globs, read-only shared resources, DB schema & migration ownership, and contract completeness before persisting isolated `docs/team/features/<spec>.yaml`. |
+| **Deps & Guards** | `atool team deps <spec>` / `atool team check <spec> [--context dev\|verify\|integrate] [--override]` | Checks contract-first parallel readiness & shared `foundation_spec` locks; enforces `workflow.team.boundary_enforcement` (`strict \| warn \| off`) against changed files & contract drift. |
+| **Board & Views** | `atool team board [--owner <dev>] [--status <state>]` / `atool team my-work [--dev <id>]` | Aggregates all 6 states (`Not Started`, `In Progress`, `Implemented`, `Pending Integration`, `Integration Completed`, `Blocked`), renders `docs/team/BOARD.md`, and shows each developer's assigned specs, usable shared components, and blockers. |
+| **Integration Gate** | `atool team integrate <spec> [--skip-verify] [--force]` | Enforces `specs/<id>/integration.md` (all `[x]`), passing `atool verify`, zero contract drift, and completed upstream dependencies before stamping `INTEGRATION COMPLETED`. |
+
+#### E. Built-In Conflict-Prevention & Solo Guarantees
+
+- **Zero-Overhead Individual Mode:** Default `workflow.mode: individual` creates zero `docs/team/` artifacts, emits zero `team-workflow` rules, keeps `atool brief --json` compact, and preserves the classic 5-status roadmap lifecycle.
+- **Merge-Conflict-Safe Storage:** Per-feature assignments live in isolated `docs/team/features/<spec-id>.yaml` files and per-interface contracts live in `docs/team/contracts/<id>.md`, avoiding noisy Git conflicts across parallel feature branches.
+- **Contract-First Parallelism:** Dependent features unlock for parallel development across distinct developers once upstream shared contracts are approved (`atool approve contract <id>`), while enforcing `max_active_per_developer` and blocking overlapping active boundaries.
+- **Shared Primitive & DB Migration Governance:** Feature developers consume `shared_resources` read-only; modifying shared primitives or another module's DB migrations is flagged (`warn` exit `2` in `dev`, `strict` exit `1` in `verify`/`integrate`) unless performed by a `shared-owner`/`lead` or the resource's `foundation_spec`.
 
 ---
 
@@ -310,10 +349,10 @@ atool team whoami [--dev dev-a] [--json]
 - `atool status [--json]` — View artifact approvals, drift warnings, and roadmap progress
 - `atool brief [--json]` — Emit a deterministic project context manifest (canonical docs, roadmap, memory, and drift) for Day-2 changes
 - `atool check [--phase <name>] [--spec <id>] [--json]` — Deterministic gate, spec/fix ambiguity check & SHA-256 drift validator (`0` ok, `2` warn/drift, `1` error)
-- `atool approve <project-context|database|design|roadmap|spec|fix|batch> [id] [--force]` — Explicitly approve an artifact (rejects if unchecked `Open Questions` remain unless `--force`)
+- `atool approve <project-context|database|design|roadmap|architecture-map|contract|spec|fix|batch> [id] [--force]` — Explicitly approve an artifact (rejects if unchecked `Open Questions` remain unless `--force`)
 - `atool config show|get|set` — Inspect or update `.agentic/config.yaml`
 - `atool git status|preflight|init-branches|start|commit|version|merge|release|push|deploy-prep` — Optional Git guard rails, branching, Conventional Commits, SemVer releases, safe merges, and opt-in deployment prep
-- `atool team status|init|mode|whoami|member` — Optional Individual vs Team Mode switching, Git-tracked `docs/team/roster.yaml` management, and developer identity resolution
+- `atool team status|init|mode|whoami|member|contract|assign|unassign|validate|deps|check|board|my-work|integrate` — Optional Individual vs Team Mode, architectural boundaries, shared contracts, conflict guards, `BOARD.md`, and integration verification gate
 - `atool roadmap validate|render|next|add|start|block|supersede|complete|sync-hashes` — Manage `roadmap.yaml`, Day-2 changes, and `ROADMAP.md`
 - `atool verify [spec-id] [--json]` — Execute configured `test`, `lint`, `typecheck`, `build` commands
 - `atool memory add|list` — Manage `.agentic/memory/` entries

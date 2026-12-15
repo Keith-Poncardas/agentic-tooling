@@ -28,6 +28,7 @@ atool verify <id> --json
 ```
 This executes every non-empty command in `.agentic/config.yaml` (`commands.test`, `commands.lint`, `commands.typecheck`, `commands.build`).
 - If any check fails or any criterion is unmet, record the exact failures in `specs/<id>-<slug>/verification.md` with unchecked `- [ ]` items, report them clearly, and **do not** mark `<id>` `IMPLEMENTED`.
+- **Team Mode (`workflow.mode: team`):** Run `atool team check <id> --context verify --json` to enforce strict boundary and contract-drift verification before sign-off. Note that `atool roadmap complete <id>` automatically routes features with dependencies, contracts, or integration points to `PENDING INTEGRATION`; direct the developer to `/agentic-team integrate <id>` (`specs/<id>/integration.md` → `atool team integrate <id>`) once upstream dependencies are ready.
 
 ### Part 3 — Write `verification.md`, Explicit Sign-Off & Completion
 Using `.agentic/core/templates/verification.md`, write `specs/<id>-<slug>/verification.md` containing:

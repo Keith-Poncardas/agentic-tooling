@@ -52,3 +52,4 @@ Keep every specification **small, cohesive, and independently verifiable**—nev
   atool roadmap render
   ```
 - Remind the developer to begin Phase 6 one specification at a time with `/agentic-spec`. Never start implementing automatically.
+- **Team Mode (`workflow.mode: team`):** Before starting parallel implementation, direct the developer to run `/agentic-team` to define module/shared-resource boundaries (`docs/team/architecture-map.yaml`), approve cross-feature contracts (`docs/team/contracts/*.md`), and assign specs conflict-free via `atool team assign`.

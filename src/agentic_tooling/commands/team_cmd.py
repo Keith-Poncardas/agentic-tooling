@@ -8,7 +8,7 @@ import typer
 from rich.panel import Panel
 from rich.table import Table
 
-from agentic_tooling import EXIT_WARN
+from agentic_tooling import EXIT_ERROR, EXIT_OK, EXIT_WARN
 from agentic_tooling.adapters import sync_all_adapters
 from agentic_tooling.commands._output import console, emit_json, fail
 from agentic_tooling.config import (
@@ -29,16 +29,43 @@ from agentic_tooling.team import (
     remove_member,
     resolve_active_developer,
 )
+from agentic_tooling.team_board import (
+    STATUS_DISPLAY_LABELS,
+    build_developer_view,
+    build_team_board_data,
+    integrate_feature,
+    save_team_board,
+)
+from agentic_tooling.team_boundaries import (
+    SUPPORTED_CONTRACT_KINDS,
+    SUPPORTED_CONTRACT_STATUSES,
+    assign_feature,
+    create_contract,
+    list_contracts,
+    load_architecture_map,
+    load_feature_assignments,
+    unassign_feature,
+    validate_team_boundaries,
+)
+from agentic_tooling.team_guards import (
+    analyze_feature_dependencies,
+    check_boundary_violations,
+)
 
 team_app = typer.Typer(
-    help="Manage Individual vs Team Mode, developer roster, and team identity.",
+    help="Manage Individual vs Team Mode, developer roster, boundaries, contracts, and assignments.",
     no_args_is_help=True,
 )
 member_app = typer.Typer(
     help="Manage team members in `docs/team/roster.yaml`.",
     no_args_is_help=True,
 )
+contract_app = typer.Typer(
+    help="Create and inspect cross-feature contracts in `docs/team/contracts/`.",
+    no_args_is_help=True,
+)
 team_app.add_typer(member_app, name="member")
+team_app.add_typer(contract_app, name="contract")
 
 
 @team_app.command("status")
@@ -55,12 +82,22 @@ def team_status(
         config = load_config(paths.config_file)
         members = list_members(paths)
         resolution = resolve_active_developer(paths, explicit_dev=dev)
+        arch_raw = load_architecture_map(paths) if paths.team_architecture_map_file.is_file() else {}
+        contracts = list_contracts(paths)
+        assignments = load_feature_assignments(paths)
     except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
         fail(str(exc), as_json=as_json)
 
     mode = config["workflow"]["mode"]
     team_cfg = config["workflow"]["team"]
     role_counts = {role: sum(1 for m in members if m.role == role) for role in SUPPORTED_MEMBER_ROLES}
+    modules_count = len(arch_raw.get("modules", [])) if isinstance(arch_raw.get("modules"), list) else 0
+    shared_count = (
+        len(arch_raw.get("shared_resources", []))
+        if isinstance(arch_raw.get("shared_resources"), list)
+        else 0
+    )
+    contracts_approved = sum(1 for c in contracts if c.status == "approved")
 
     payload = {
         "status": "ok",
@@ -71,6 +108,15 @@ def team_status(
             "team_dir_exists": paths.team_dir.is_dir(),
             "roster_exists": paths.team_roster_file.is_file(),
             "roster_path": paths.team_roster_file.relative_to(paths.root).as_posix(),
+            "architecture_map_exists": paths.team_architecture_map_file.is_file(),
+            "architecture_map_path": paths.team_architecture_map_file.relative_to(paths.root).as_posix(),
+        },
+        "architecture": {
+            "modules_count": modules_count,
+            "shared_resources_count": shared_count,
+            "contracts_total": len(contracts),
+            "contracts_approved": contracts_approved,
+            "assigned_features_count": len(assignments),
         },
         "roster": {
             "count": len(members),
@@ -132,7 +178,7 @@ def team_init(
         config = load_config(paths.config_file)
         updated = set_config_value(config, "workflow.mode", "team")
         saved = save_config(paths.config_file, updated)
-        workspace = ensure_team_workspace(paths, seed_from_git=seed_git)
+        workspace = ensure_team_workspace(paths, seed_from_git=seed_git, config=saved)
         sync_payload = sync_all_adapters(paths, saved).to_dict() if sync else None
     except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
         fail(str(exc), as_json=as_json)
@@ -186,7 +232,11 @@ def team_mode(
         updated = set_config_value(config, "workflow.mode", target_mode)
         saved = save_config(paths.config_file, updated)
         new_mode = saved["workflow"]["mode"]
-        workspace = ensure_team_workspace(paths, seed_from_git=False) if new_mode == "team" else None
+        workspace = (
+            ensure_team_workspace(paths, seed_from_git=False, config=saved)
+            if new_mode == "team"
+            else None
+        )
         sync_payload = sync_all_adapters(paths, saved).to_dict() if sync else None
     except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
         fail(str(exc), as_json=as_json)
@@ -376,3 +426,590 @@ def team_member_remove(
         emit_json(payload)
         return
     console.print(f"[bold green]Removed team member[/bold green] [cyan]{removed.id}[/cyan]")
+
+
+@contract_app.command("new")
+def team_contract_new(
+    contract_id: Annotated[
+        str,
+        typer.Argument(help="Unique lowercase contract slug (e.g., auth-api, user-events)."),
+    ],
+    owner: Annotated[
+        str,
+        typer.Option("--owner", "-o", help="Owner member ID from docs/team/roster.yaml."),
+    ],
+    kind: Annotated[
+        str,
+        typer.Option("--kind", "-k", help=f"Contract kind: {', '.join(SUPPORTED_CONTRACT_KINDS)}."),
+    ] = "api",
+    provider: Annotated[
+        str,
+        typer.Option("--provider", "-p", help="Optional providing module ID from architecture-map.yaml."),
+    ] = "",
+    consumer: Annotated[
+        list[str] | None,
+        typer.Option("--consumer", "-c", help="Consuming module or spec ID (repeatable)."),
+    ] = None,
+    title: Annotated[
+        str,
+        typer.Option("--title", "-t", help="Human-readable contract title."),
+    ] = "",
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Create a versioned contract file at `docs/team/contracts/<contract-id>.md`."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        if not is_team_mode(config) and not paths.team_roster_file.is_file():
+            raise TeamError(
+                "Project is currently in Individual Mode (`workflow.mode: individual`). "
+                "Run 'atool team init' first."
+            )
+        ensure_team_workspace(paths, seed_from_git=False, config=config)
+        summary = create_contract(
+            paths,
+            contract_id=contract_id,
+            owner=owner,
+            kind=kind,
+            provider_module=provider,
+            consumers=consumer,
+            title=title,
+            config=config,
+        )
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    payload = {"status": "ok", "contract": summary.to_dict()}
+    if as_json:
+        emit_json(payload)
+        return
+    console.print(
+        f"[bold green]Created contract[/bold green] [cyan]{summary.id}[/cyan] "
+        f"({summary.path}, owner: {summary.owner}, status: {summary.status})"
+    )
+
+
+@contract_app.command("list")
+def team_contract_list(
+    status: Annotated[
+        str | None,
+        typer.Option("--status", "-s", help=f"Filter by status ({', '.join(SUPPORTED_CONTRACT_STATUSES)})."),
+    ] = None,
+    owner: Annotated[
+        str | None,
+        typer.Option("--owner", "-o", help="Filter by owner member ID."),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """List cross-feature contracts under `docs/team/contracts/`."""
+    try:
+        paths = get_project_paths()
+        contracts = list_contracts(paths, status=status, owner=owner)
+    except (ProjectNotInitializedError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    payload = {
+        "status": "ok",
+        "count": len(contracts),
+        "contracts": [c.to_dict() for c in contracts],
+    }
+    if as_json:
+        emit_json(payload)
+        return
+
+    if not contracts:
+        console.print("[dim]No contracts found in docs/team/contracts/.[/dim]")
+        return
+
+    table = Table(title="Team Contracts (docs/team/contracts/)")
+    table.add_column("ID", style="cyan")
+    table.add_column("Kind")
+    table.add_column("Status", style="magenta")
+    table.add_column("Owner", style="bold")
+    table.add_column("Provider")
+    table.add_column("Open Qs", justify="right")
+    for c in contracts:
+        table.add_row(
+            c.id,
+            c.kind,
+            c.status,
+            c.owner or "-",
+            c.provider_module or "-",
+            str(c.unresolved_ambiguities),
+        )
+    console.print(table)
+
+
+@team_app.command("assign")
+def team_assign(
+    spec_id: Annotated[str, typer.Argument(help="Roadmap specification ID (e.g., P1-S1, FEAT-007).")],
+    owner: Annotated[
+        str,
+        typer.Option("--owner", "-o", help="Assigned developer or squad ID from docs/team/roster.yaml."),
+    ],
+    module: Annotated[
+        str,
+        typer.Option("--module", "-m", help="Optional module ID from docs/team/architecture-map.yaml (inherits boundaries/contracts)."),
+    ] = "",
+    path: Annotated[
+        list[str] | None,
+        typer.Option("--path", "-p", help="Owned file/directory glob (repeatable)."),
+    ] = None,
+    shared: Annotated[
+        list[str] | None,
+        typer.Option("--shared", help="Consumed shared resource ID from architecture-map.yaml (repeatable)."),
+    ] = None,
+    provides: Annotated[
+        list[str] | None,
+        typer.Option("--provides", help="Contract ID provided by this spec (repeatable)."),
+    ] = None,
+    consumes: Annotated[
+        list[str] | None,
+        typer.Option("--consumes", help="Contract ID consumed by this spec (repeatable)."),
+    ] = None,
+    db_schema: Annotated[
+        list[str] | None,
+        typer.Option("--db-schema", help="Owned database table/schema name (repeatable)."),
+    ] = None,
+    migration_path: Annotated[
+        list[str] | None,
+        typer.Option("--migration-path", help="Owned database migration glob (repeatable)."),
+    ] = None,
+    integration_point: Annotated[
+        list[str] | None,
+        typer.Option("--integration-point", help="Cross-feature integration requirement note (repeatable)."),
+    ] = None,
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Write assignment even if boundary/contract validation reports errors."),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Validate ownership/boundaries/contracts and assign a roadmap spec to a team member."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        if not is_team_mode(config):
+            raise TeamError(
+                "Project is currently in Individual Mode (`workflow.mode: individual`). "
+                "Enable Team Mode via 'atool team init' or 'atool team mode team' first."
+            )
+        ensure_team_workspace(paths, seed_from_git=False, config=config)
+        assignment, report, saved_path = assign_feature(
+            paths,
+            config,
+            spec_id=spec_id,
+            owner=owner,
+            module=module,
+            owned_paths=path,
+            shared_resources_used=shared,
+            provides_contracts=provides,
+            consumes_contracts=consumes,
+            db_schemas=db_schema,
+            migration_paths=migration_path,
+            integration_points=integration_point,
+            force=force,
+        )
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    warnings = [f.to_dict() for f in report.findings if f.level == "warn"]
+    payload = {
+        "status": "ok",
+        "assignment": assignment.to_dict(),
+        "path": saved_path.relative_to(paths.root).as_posix(),
+        "warnings": warnings,
+        "forced": force and not report.valid,
+    }
+    if as_json:
+        emit_json(payload)
+        return
+
+    console.print(
+        f"[bold green]Assigned[/bold green] [cyan]{assignment.spec_id}[/cyan] -> "
+        f"[bold]{assignment.owner}[/bold] ({saved_path.relative_to(paths.root).as_posix()})"
+    )
+    for w in warnings:
+        console.print(f"[yellow]Warning [{w['code']}]:[/yellow] {w['message']}")
+
+
+@team_app.command("unassign")
+def team_unassign(
+    spec_id: Annotated[str, typer.Argument(help="Specification ID to unassign.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Remove an isolated per-spec assignment (`docs/team/features/<spec-id>.yaml`)."""
+    try:
+        paths = get_project_paths()
+        removed_path = unassign_feature(paths, spec_id)
+    except (ProjectNotInitializedError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    payload = {
+        "status": "ok",
+        "spec_id": spec_id.strip(),
+        "removed_path": removed_path.relative_to(paths.root).as_posix(),
+    }
+    if as_json:
+        emit_json(payload)
+        return
+    console.print(f"[bold green]Unassigned[/bold green] [cyan]{spec_id.strip()}[/cyan]")
+
+
+@team_app.command("validate")
+def team_validate(
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Validate architectural boundaries, shared resources, DB ownership, contracts, and assignments."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        report = validate_team_boundaries(paths, config)
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    status_label = (
+        "ok"
+        if report.exit_code == EXIT_OK
+        else ("warn" if report.exit_code == EXIT_WARN else "error")
+    )
+    payload = {"status": status_label, **report.to_dict()}
+    if as_json:
+        emit_json(payload)
+        if report.exit_code != EXIT_OK:
+            raise typer.Exit(code=report.exit_code)
+        return
+
+    if not report.findings:
+        s = report.summary
+        console.print(
+            f"[bold green]Team boundaries valid[/bold green] "
+            f"({s['modules']} module(s), {s['shared_resources']} shared resource(s), "
+            f"{s['contracts_approved']}/{s['contracts']} approved contract(s), "
+            f"{s['assigned_features']} assigned feature(s))."
+        )
+        return
+
+    table = Table(title="Team Boundary & Contract Validation Findings")
+    table.add_column("Level", style="bold")
+    table.add_column("Code", style="cyan")
+    table.add_column("Message")
+    table.add_column("Hint", style="dim")
+    for f in report.findings:
+        lvl = "[red]ERROR[/red]" if f.level == "error" else "[yellow]WARN[/yellow]"
+        table.add_row(lvl, f.code, f.message, f.hint or "-")
+    console.print(table)
+
+    if report.exit_code == EXIT_ERROR:
+        raise typer.Exit(code=EXIT_ERROR)
+    if report.exit_code == EXIT_WARN:
+        raise typer.Exit(code=EXIT_WARN)
+
+
+@team_app.command("deps")
+def team_deps(
+    spec_id: Annotated[str, typer.Argument(help="Roadmap specification ID to analyze.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Analyze cross-feature dependencies, contract-first readiness, and shared foundation specs."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        report = analyze_feature_dependencies(paths, config, spec_id)
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    exit_code = EXIT_OK if report.can_start else EXIT_WARN
+    payload = {
+        "status": "ok" if report.can_start else "warn",
+        "exit_code": exit_code,
+        **report.to_dict(),
+    }
+    if as_json:
+        emit_json(payload)
+        if exit_code != EXIT_OK:
+            raise typer.Exit(code=exit_code)
+        return
+
+    badge = "[bold green]READY TO START[/bold green]" if report.can_start else "[bold yellow]BLOCKED[/bold yellow]"
+    console.print(f"{badge} — [cyan]{report.spec_id}[/cyan] (owner: {report.owner or 'unassigned'})")
+    if report.dependencies:
+        table = Table(title="Upstream Dependencies")
+        table.add_column("Dependency", style="cyan")
+        table.add_column("Roadmap Status")
+        table.add_column("Readiness", style="bold")
+        table.add_column("Shared Contracts")
+        table.add_column("Details")
+        for d in report.dependencies:
+            table.add_row(
+                d.dep_id,
+                d.dep_status,
+                d.mode,
+                ", ".join(d.shared_contracts) or "-",
+                d.blocking_reason or d.hint or "-",
+            )
+        console.print(table)
+    for hint in report.hints:
+        console.print(f"  [dim]• {hint}[/dim]")
+    if exit_code != EXIT_OK:
+        raise typer.Exit(code=exit_code)
+
+
+@team_app.command("check")
+def team_check(
+    spec_id: Annotated[str, typer.Argument(help="Assigned specification ID to check boundaries for.")],
+    files: Annotated[
+        list[str] | None,
+        typer.Option("--file", "-f", help="Explicit file path(s) to check instead of reading Git status (repeatable)."),
+    ] = None,
+    context: Annotated[
+        str,
+        typer.Option("--context", "-c", help="Enforcement context: dev, check, verify, or integrate."),
+    ] = "dev",
+    override: Annotated[
+        bool,
+        typer.Option("--override", help="Explicitly override boundary/drift gate findings."),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Check modified files and contract drift against `<spec_id>` ownership boundaries."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        report = check_boundary_violations(
+            paths,
+            config,
+            spec_id,
+            changed_files=files,
+            context=context,
+            override=override,
+        )
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    status_label = (
+        "ok"
+        if report.exit_code == EXIT_OK
+        else ("warn" if report.exit_code == EXIT_WARN else "error")
+    )
+    payload = {"status": status_label, **report.to_dict()}
+    if as_json:
+        emit_json(payload)
+        if report.exit_code != EXIT_OK:
+            raise typer.Exit(code=report.exit_code)
+        return
+
+    if not report.violations and not report.contract_drift:
+        console.print(
+            f"[bold green]Boundary check passed[/bold green] for [cyan]{report.spec_id}[/cyan] "
+            f"({len(report.checked_files)} file(s) checked, policy: {report.policy})."
+        )
+        return
+
+    if report.violations:
+        table = Table(title=f"Boundary Violations — {report.spec_id} (policy: {report.policy}, context: {report.context})")
+        table.add_column("Level", style="bold")
+        table.add_column("Code", style="cyan")
+        table.add_column("File")
+        table.add_column("Message")
+        for v in report.violations:
+            table.add_row(v.level.upper(), v.code, v.file_path, v.message)
+        console.print(table)
+    for d in report.contract_drift:
+        console.print(f"[yellow]Contract Drift [{d['artifact']}]:[/yellow] {d['message']}")
+
+    if report.exit_code != EXIT_OK:
+        raise typer.Exit(code=report.exit_code)
+
+
+@team_app.command("board")
+def team_board(
+    render: Annotated[
+        bool,
+        typer.Option("--render/--no-render", help="Write/refresh generated `docs/team/BOARD.md`."),
+    ] = True,
+    owner: Annotated[
+        str | None,
+        typer.Option("--owner", "-o", help="Filter displayed features by owner ID."),
+    ] = None,
+    status: Annotated[
+        str | None,
+        typer.Option("--status", "-s", help="Filter displayed features by status (e.g., PLANNED, PENDING INTEGRATION)."),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Display the centralized Team Mode coordination board and optionally render `docs/team/BOARD.md`."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        board = build_team_board_data(paths, config)
+        board_path: str | None = None
+        if render and is_team_mode(config):
+            written = save_team_board(paths, config)
+            board_path = written.relative_to(paths.root).as_posix()
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    filtered_features = list(board["features"])
+    if owner is not None and owner.strip():
+        target_owner = owner.strip().lower()
+        filtered_features = [f for f in filtered_features if f["owner"] == target_owner]
+    if status is not None and status.strip():
+        target_status = status.strip().upper()
+        filtered_features = [
+            f
+            for f in filtered_features
+            if f["status"] == target_status or f["display_status"].upper() == target_status
+        ]
+
+    payload = {
+        "status": "ok",
+        "board_path": board_path,
+        **board,
+        "features": filtered_features,
+    }
+    if as_json:
+        emit_json(payload)
+        return
+
+    counts = board["status_counts"]
+    summary_line = " | ".join(
+        f"{STATUS_DISPLAY_LABELS[st]}: [bold]{counts.get(st, 0)}[/bold]"
+        for st in (
+            "PLANNED",
+            "IN PROGRESS",
+            "IMPLEMENTED",
+            "PENDING INTEGRATION",
+            "INTEGRATION COMPLETED",
+            "BLOCKED",
+        )
+    )
+    console.print(Panel(summary_line, title="Team Coordination Board"))
+
+    table = Table(title="Assigned & Tracked Features")
+    table.add_column("Spec", style="cyan")
+    table.add_column("Title")
+    table.add_column("Owner", style="bold")
+    table.add_column("State", style="magenta")
+    table.add_column("Depends On")
+    table.add_column("Ready / Notes")
+    for f in filtered_features:
+        if f["status"] == "SUPERSEDED":
+            continue
+        deps = ", ".join(f["depends_on"]) if f["depends_on"] else "None"
+        note = (
+            "Ready"
+            if f["status"] == "PLANNED" and f["can_start"]
+            else ("; ".join(f["blocking_reasons"]) or "-")
+        )
+        table.add_row(
+            f["spec_id"],
+            f["title"],
+            f["owner"] or "(unassigned)",
+            f["display_status"],
+            deps,
+            note,
+        )
+    console.print(table)
+    if board_path:
+        console.print(f"[dim]Rendered {board_path}[/dim]")
+
+
+@team_app.command("my-work")
+def team_my_work(
+    dev: Annotated[
+        str | None,
+        typer.Option("--dev", help="Explicit developer ID override."),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Show the active developer's assigned features, consumable shared components, contracts, and blockers."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        resolution, view = build_developer_view(paths, config, explicit_dev=dev)
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    if not resolution.resolved or resolution.member is None:
+        payload = {
+            "status": "warn",
+            "exit_code": EXIT_WARN,
+            **resolution.to_dict(),
+        }
+        if as_json:
+            emit_json(payload)
+            raise typer.Exit(code=EXIT_WARN)
+        console.print(f"[bold yellow]Active developer unresolved:[/bold yellow] {resolution.hint}")
+        raise typer.Exit(code=EXIT_WARN)
+
+    payload = {"status": "ok", **view}
+    if as_json:
+        emit_json(payload)
+        return
+
+    dev_info = view["developer"]
+    console.print(
+        Panel.fit(
+            f"[bold cyan]{dev_info['id']}[/bold cyan] — {dev_info['name']} "
+            f"(role: {dev_info['role']}, via `{view['resolution_source']}`)\n"
+            f"Assigned features: [bold]{len(view['assigned_features'])}[/bold] | "
+            f"Shared components available: [bold]{sum(1 for s in view['available_shared_resources'] if s['available_for_use'])}/{len(view['available_shared_resources'])}[/bold]",
+            title="atool team my-work",
+        )
+    )
+    if view["assigned_features"]:
+        table = Table(title="Your Assigned Features")
+        table.add_column("Spec", style="cyan")
+        table.add_column("Title")
+        table.add_column("State", style="magenta")
+        table.add_column("Can Start")
+        table.add_column("Blockers / Notes")
+        for f in view["assigned_features"]:
+            table.add_row(
+                f["spec_id"],
+                f["title"],
+                f["display_status"],
+                "Yes" if f["can_start"] else "No",
+                "; ".join(f["blocking_reasons"]) or "-",
+            )
+        console.print(table)
+
+
+@team_app.command("integrate")
+def team_integrate(
+    spec_id: Annotated[str, typer.Argument(help="Specification ID to mark INTEGRATION COMPLETED.")],
+    skip_verify: Annotated[
+        bool,
+        typer.Option("--skip-verify", help="Skip re-running configured `atool verify` checks."),
+    ] = False,
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Override integration.md, drift, verify, and upstream dependency gates."),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Validate `integration.md`, automated checks, zero drift, and upstream deps, then stamp `INTEGRATION COMPLETED`."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        result = integrate_feature(
+            paths,
+            config,
+            spec_id=spec_id,
+            run_verify=not skip_verify,
+            force=force,
+        )
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    payload = {"status": "ok", **result.to_dict()}
+    if as_json:
+        emit_json(payload)
+        return
+    console.print(
+        f"[bold green]Integrated[/bold green] [cyan]{result.spec_id}[/cyan] -> "
+        f"[bold]{result.spec_status}[/bold] (phase {result.phase_id}: {result.phase_status})"
+    )
+    if result.board_path:
+        console.print(f"[dim]Updated {result.board_path}[/dim]")

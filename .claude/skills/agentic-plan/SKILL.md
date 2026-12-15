@@ -27,6 +27,7 @@ Adopt the **System Planner** role (`.agentic/core/agents/system-planner.md`).
    - UI component structure, token usage, and preferred design skill alignment (if UI-scoped)
    - API/CLI contracts, error handling, and backward-compatibility notes
    - Automated test plan mapping directly to each acceptance criterion in `spec.md`
+   - **Team Mode (`workflow.mode: team`):** Keep every planned file edit strictly within `owned_paths` / `migration_paths` declared in `docs/team/features/<spec-id>.yaml`, consume `shared_resources_used` read-only via approved contracts, and note cross-feature integration test hooks.
 2. Using `.agentic/core/templates/tasks.md`, write `specs/<spec-id>-<slug>/tasks.md` as a small, dependency-ordered `- [ ]` checklist where each task is crisp and verifiable.
 
 ## Review Gate
