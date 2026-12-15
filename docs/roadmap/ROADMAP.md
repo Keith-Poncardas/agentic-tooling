@@ -3,11 +3,11 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 18/20 specifications implemented (90%)
+- **Progress:** 25/27 specifications implemented (93%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 18 |
+| IMPLEMENTED | 25 |
 | IN PROGRESS | 0 |
 | PLANNED | 2 |
 | BLOCKED | 0 |
@@ -44,6 +44,7 @@ GIT-WORKFLOW — Optional Git Workflow & Release Management  [STATUS: IMPLEMENTE
 
 FIXES — Bug Fixes & Maintenance  [STATUS: IMPLEMENTED]
     [IMPLEMENTED] FIX-001 — Add Optional Git Workflow Operating Guide to README.md
+    [IMPLEMENTED] FIX-002 — Redesign README.md into a Polished Executive Docs Summary & Hub
 
 TEAM-MODE — Optional Multi-Developer & Team Development Mode  [STATUS: IMPLEMENTED]
     [IMPLEMENTED] FEAT-006 — Development Modes Config, Team Roster & Opt-In Mode Switching
@@ -51,6 +52,14 @@ TEAM-MODE — Optional Multi-Developer & Team Development Mode  [STATUS: IMPLEME
     [IMPLEMENTED] FEAT-008 — Cross-Feature Dependency Analysis, Contract Drift Locks & Boundary Conflict Guards
     [IMPLEMENTED] FEAT-009 — Centralized Team Coordination Board, Extended Integration Lifecycle & Developer Views
     [IMPLEMENTED] FEAT-010 — Dynamic Team Adapter Rules, /agentic-team Skill, SDD Skill Hooks & README Operating Guide
+
+DOCS-SITE — Official Bilingual Documentation Website (EN / FIL)  [STATUS: IMPLEMENTED]
+    [IMPLEMENTED] FEAT-011 — Documentation Website Foundation, Bilingual Routing & Layout Shell
+    [IMPLEMENTED] FEAT-012 — Client-Side Bilingual Search Engine & Maintainable Content Architecture
+    [IMPLEMENTED] FEAT-013 — Beginner-Friendly Onboarding, Architecture & Configuration Docs (EN + FIL)
+    [IMPLEMENTED] FEAT-014 — Feature-by-Feature Guides & v0.4.0 Individual vs Team Mode Deep-Dive (EN + FIL)
+    [IMPLEMENTED] FEAT-015 — Complete CLI & Skills Reference, Troubleshooting, FAQ & Changelog (EN + FIL)
+    [IMPLEMENTED] FEAT-016 — Vercel Production Config, Deployment Guide, README Integration & E2E Quality Verification
 
 ```
 
@@ -205,6 +214,11 @@ TEAM-MODE — Optional Multi-Developer & Team Development Mode  [STATUS: IMPLEME
 - **Depends on:** None
 - **Completed at:** `2026-12-04T14:58:19Z`
 
+#### `[IMPLEMENTED]` `[FIX]` FIX-002: Redesign README.md into a Polished Executive Docs Summary & Hub
+- **Objective:** README.md looks generic and buries install/docs beneath sprawling inline manuals -> redesign into a scannable flagship GitHub README with hero branding, badges, concise executive summaries of all v0.4.0 capabilities, collapsible cheat sheets, and prominent bilingual docs hub links
+- **Depends on:** None
+- **Completed at:** `2026-12-15T16:31:23Z`
+
 ### TEAM-MODE — Optional Multi-Developer & Team Development Mode (`IMPLEMENTED`)
 **Milestone:** Opt-in Individual vs Team modes with architectural feature isolation, contract/dependency governance, integration tracking, and multi-agent team workflows
 
@@ -252,3 +266,60 @@ TEAM-MODE — Optional Multi-Developer & Team Development Mode  [STATUS: IMPLEME
   - [x] atool sync compiles dynamic team-workflow rules across all 6 adapters in team mode and prunes them cleanly in individual mode
   - [x] Unified /agentic-team core skill and conditional SDD skill hooks compile cleanly across all adapters including Antigravity workflows with Unix LF endings
   - [x] README.md includes a self-contained Team Mode Quick Start operating guide (setup, Mermaid workflow, slash commands, CLI cheat sheet, and guard rails) backed by full E2E tests
+
+### DOCS-SITE — Official Bilingual Documentation Website (EN / FIL) (`IMPLEMENTED`)
+**Milestone:** Beginner-friendly, source-verified EN/FIL React + Vite + Tailwind v4 documentation website deployed to Vercel
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-011: Documentation Website Foundation, Bilingual Routing & Layout Shell
+- **Objective:** Scaffold React + Vite + TypeScript + Tailwind CSS v4 app in website/ (isolated from Python packaging), implement locale-prefixed EN/FIL routing with localStorage persistence, Light/Dark theme with custom atool SVG logo, responsive Header/Sidebar/Breadcrumbs/Prev-Next/scrollspy TOC, and reusable code-copy, terminal, callout, and Mermaid diagram components.
+- **Depends on:** None
+- **Completed at:** `2026-12-15T15:07:22Z`
+- **Acceptance Criteria:**
+  - [x] website/ builds cleanly with npm + Vite + TypeScript + Tailwind v4 and leaks zero files into Python wheel/sdist
+  - [x] EN/FIL switcher preserves current page and anchor across /en/* and /fil/* routes with Light/Dark theme toggle
+  - [x] Responsive Header, Sidebar, mobile drawer, Breadcrumbs, Prev/Next nav, scrollspy TOC, copyable code blocks, callouts, and Mermaid renderer work smoothly
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-012: Client-Side Bilingual Search Engine & Maintainable Content Architecture
+- **Objective:** Implement per-locale Markdown content loading (website/src/content/en and fil) with typed navigation registry, instant Ctrl+K/Cmd+K bilingual search modal (supporting English CLI terms in FIL mode), and automated EN/FIL parity and broken-link validators.
+- **Depends on:** FEAT-011
+- **Completed at:** `2026-12-15T15:17:16Z`
+- **Acceptance Criteria:**
+  - [x] Structured per-locale Markdown files load with typed frontmatter, headings TOC extraction, and custom callout/terminal/Mermaid blocks
+  - [x] Instant Ctrl+K/Cmd+K search indexes titles, headings, CLI commands, and snippets across EN and FIL with cross-language technical term matching
+  - [x] Automated validation test verifies 100% EN-to-FIL page/heading parity and zero broken internal links
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-013: Beginner-Friendly Onboarding, Architecture & Configuration Docs (EN + FIL)
+- **Objective:** Author source-verified, beginner-friendly English and natural Filipino documentation for Introduction, Prerequisites, Installation (Windows PowerShell/macOS/Linux), Quick Start end-to-end tutorial, Core Concepts & Architecture, and Configuration.
+- **Depends on:** FEAT-011, FEAT-012
+- **Completed at:** `2026-12-15T15:39:41Z`
+- **Acceptance Criteria:**
+  - [x] Introduction, Prerequisites, Installation, Quick Start, Core Concepts & Architecture, and Configuration are complete in both EN and natural FIL
+  - [x] All commands, paths, prerequisites, config keys, and expected outputs match src/agentic_tooling/ ground truth with Windows PowerShell instructions
+  - [x] Practical end-to-end tutorial and themed workflow/architecture diagrams guide beginners from zero to completed spec
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-014: Feature-by-Feature Guides & v0.4.0 Individual vs Team Mode Deep-Dive (EN + FIL)
+- **Objective:** Author 9-part EN and FIL feature documentation for every shipped capability plus comprehensive v0.4.0 Individual Mode and Team Mode guides featuring the 3-developer Auth/User Management/Dashboard walkthrough, shared-resource conflict handling, and implemented-vs-planned matrix.
+- **Depends on:** FEAT-011, FEAT-012, FEAT-013
+- **Completed at:** `2026-12-15T15:58:55Z`
+- **Acceptance Criteria:**
+  - [x] Every shipped feature (Day-1 SDD, Brownfield Migrate, Day-2 Feature/Fix/Batch, Multi-Agent Sync, DB & Design Skills, Custom Skills & Memory, Git Workflow) has a complete 9-part EN + FIL page
+  - [x] Individual Mode and v0.4.0 Team Mode docs include the realistic 3-developer walkthrough (Auth, User Management, Dashboard), contract-first parallelism, shared-resource governance, and 6-state integration gate
+  - [x] Explicitly distinguishes v0.4.0 implemented capabilities from recommended workflows and planned roadmap items
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-015: Complete CLI & Skills Reference, Troubleshooting, FAQ & Changelog (EN + FIL)
+- **Objective:** Audit all 12 CLI command modules and 14 bundled skills to author exhaustive EN and FIL Commands & CLI Reference, Slash Skills Reference, Troubleshooting Guide, Beginner FAQ, and Changelog (v0.1.0-v0.4.0).
+- **Depends on:** FEAT-011, FEAT-012, FEAT-013
+- **Completed at:** `2026-12-15T16:09:57Z`
+- **Acceptance Criteria:**
+  - [x] Every atool command, subcommand, argument, option, exit code, example, and expected output is verified against src/agentic_tooling/commands/*.py
+  - [x] All 14 built-in slash skills and extensive Troubleshooting (including Windows quirks, Team Mode, Git, and integration issues) plus beginner FAQ are complete in EN + FIL
+  - [x] Changelog accurately documents v0.1.0 through v0.4.0 with upgrade guidance grounded in CHANGELOG.md
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-016: Vercel Production Config, Deployment Guide, README Integration & E2E Quality Verification
+- **Objective:** Configure production-ready Vercel SPA routing and Vite build settings, author EN and FIL Deployment to Vercel documentation, link the website from root README.md, verify Python wheel/sdist cleanliness, and pass full website + Python verification suites.
+- **Depends on:** FEAT-011, FEAT-012, FEAT-013, FEAT-014, FEAT-015
+- **Completed at:** `2026-12-15T16:21:43Z`
+- **Acceptance Criteria:**
+  - [x] website/vercel.json and Vite build produce a clean production SPA bundle with working deep-link rewrites and zero auto-deploy
+  - [x] EN and FIL Deployment to Vercel guide covers build config, SPA routing, GitHub integration, custom domain, and post-deployment verification
+  - [x] Full verification passes: npm run typecheck, npm run build, npm test (parity + links + UI smoke), uv run pytest, ruff check, and zero website leakage into Python wheel

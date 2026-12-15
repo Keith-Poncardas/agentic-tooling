@@ -21,3 +21,8 @@ htmlcov/
 Thumbs.db
 .idea/
 .vscode/*.log
+
+# Documentation Website (Node / Vite)
+website/node_modules/
+website/dist/
+website/.vite/

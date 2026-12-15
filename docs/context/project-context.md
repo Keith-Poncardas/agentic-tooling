@@ -1,8 +1,8 @@
 ---
 artifact: project-context
 status: approved
-version: 3
-updated_at: '2026-12-15T12:24:44Z'
+version: 4
+updated_at: '2026-12-15T14:51:52Z'
 ---
 
 # Project Context — `agentic-tooling` (`atool`)
@@ -75,6 +75,8 @@ Its purpose is to eliminate the repetitive work of wiring up agent rules, slash-
    - Custom skill scaffolding (`atool skill new`), importing (`atool skill import`), and listing (`atool skill list`).
 10. **Plug-and-Play Distribution (`install.ps1`, `install.sh`, `uvx`):**
    - One-line Windows PowerShell installer (auto-configures current session `$env:PATH`, Windows User `PATH`, and PowerShell 5.1/7 `$PROFILE`) and POSIX `install.sh` installer.
+11. **Official Bilingual Documentation Website (`website/`, React + Vite + TypeScript + Tailwind CSS v4, deployed to Vercel):**
+   - Standalone companion web application isolated under `website/` (excluded from Python wheel/sdist builds) providing beginner-friendly, source-verified English and Filipino (Tagalog) documentation, locale-prefixed routing (`/en/*`, `/fil/*`), client-side search, Mermaid/SVG diagrams, Light/Dark theme, and Vercel SPA configuration.
 
 ### Non-Negotiable Business Rules
 - **Zero LLM API calls inside `atool`:** All AI reasoning runs inside the developer's AI coding agent; `atool` remains 100% deterministic.
@@ -88,7 +90,7 @@ Its purpose is to eliminate the repetitive work of wiring up agent rules, slash-
 - **Core Runtime Dependencies (minimal):** `typer>=0.12.0`, `rich>=13.7.0`, `pyyaml>=6.0.1`.
 - **Build & Packaging:** `pyproject.toml` with `hatchling>=1.25.0`, console script `atool = "agentic_tooling.cli:app"`.
 - **Dev Tooling:** `pytest>=8.0.0`, `ruff>=0.6.0`, `uv` for local sync/env management.
-- **Database & UI Status:** **Database-free** (`workflow.database.enabled: false`) and **UI-free** (`workflow.design.enabled: false`); pure CLI & filesystem tool.
+- **Database & UI Status:** The packaged Python CLI (`src/agentic_tooling`) remains **database-free** (`workflow.database.enabled: false`) and **UI-free** (`workflow.design.enabled: false`). The companion official documentation website lives cleanly isolated under `website/` (React + Vite + TypeScript + Tailwind CSS v4, `npm`, Vercel SPA) and never enters the Python wheel or sdist.
 - **Cross-Platform Constraint:** Pure Python standard library + minimal dependencies across Windows (including PowerShell 5.1), macOS, and Linux; all generated Markdown/YAML/TOML/adapter outputs must use Unix LF (`\n`) line endings.
 
 ## 6. External Integrations & Interfaces
