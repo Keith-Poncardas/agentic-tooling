@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
+  <rect width="36" height="36" rx="9" fill="url(#atool-grad)" />
+  <path d="M11 25L16.5 11H19.5L25 25H21.7L20.5 21.8H15.5L14.3 25H11ZM16.4 19.1H19.6L18 14.5L16.4 19.1Z" fill="white" />
+  <circle cx="27" cy="10" r="2.5" fill="#A5B4FC" />
+  <defs>
+    <linearGradient id="atool-grad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F46E5" />
+      <stop offset="1" stop-color="#3730A3" />
+    </linearGradient>
+  </defs>
+</svg>

@@ -40,3 +40,10 @@ Opt-in via workflow.git.enabled (default false). Two-branch gitflow default (mai
 - **Tags:** team, architecture, boundaries, contracts
 
 Opt-in via workflow.mode: individual | team (default individual) + workflow.team.* settings. Hybrid low-conflict docs/team/ storage (architecture-map.yaml, roster.yaml, contracts/<id>.md, isolated features/<spec-id>.yaml) aggregated into BOARD.md and ROADMAP.md. Extended Team Mode statuses (PENDING INTEGRATION, INTEGRATION COMPLETED) with contract-first parallel starts across distinct owners, configurable boundary_enforcement (default warn exit 2 on dev/check, strict exit 1 on integration/verify), explicit specs/<id>/integration.md gate, unified /agentic-team skill + conditional SDD skill hooks, and dynamic team-workflow adapter rule compiled only in team mode.
+
+## ADR-008: Official Bilingual Documentation Website Architecture (BATCH-003)
+
+- **Date:** 2026-12-15
+- **Tags:** docs-site, frontend, i18n, vercel
+
+Standalone React + Vite + TypeScript + Tailwind CSS v4 (npm) documentation SPA isolated under website/ (excluded from Python wheel/sdist). Per-locale Markdown content under website/src/content/en/ and website/src/content/fil/ with typed nav/search registry, locale-prefixed routes (/en/*, /fil/*) + localStorage persistence, Light/Dark theme (default Light) with custom SVG logo mark, themed Mermaid/SVG diagrams + styled terminal blocks, v0.4.0 Changelog badge + GitHub link, production-ready vercel.json with zero auto-deploy, and dedicated npm typecheck/build/test/parity verification alongside Python pytest/ruff.

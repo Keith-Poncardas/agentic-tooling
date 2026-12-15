@@ -24,3 +24,10 @@
 - **Tags:** bugfix, docs
 
 Root cause: Feature epics like GIT-WORKFLOW added deep documentation under docs/ while leaving only scattered one-liners in README.md. Fix pattern: Add a concise, self-contained Quick Start operating guide (setup, Mermaid flow, slash-command examples, CLI cheat sheet, and safety guard rails) directly in README.md and keep CLI flag bullets synchronized. Prevention: Whenever an epic introduces a new opt-in workflow or CLI group, require a README.md operating guide in the final spec's acceptance criteria.
+
+## FIX-002: Keep README.md as a scannable executive hub with automated link tests
+
+- **Date:** 2026-12-15
+- **Tags:** bugfix, docs, readme
+
+Root cause: appending full feature manuals inline across v0.1.0-v0.4.0 made README.md dense and generic while burying the bilingual docs website. Fix pattern: use centered SVG hero branding, badges, Quick Jump links, concise executive comparison tables, collapsible <details> cheat sheets, and a docs map linking to website/ and docs/. Prevention: tests/test_packaging_hygiene.py::test_readme_links_official_docs_website validates hero branding, docs hub anchors, and every relative file link in README.md.
