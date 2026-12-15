@@ -46,6 +46,10 @@ def test_all_six_adapters_compile_valid_native_files(tmp_path: Path, monkeypatch
     assert (root / ".agents" / "workflows" / "agentic-migrate.md").is_file()
     assert (root / ".agents" / "skills" / "agentic-git" / "SKILL.md").is_file()
     assert (root / ".agents" / "workflows" / "agentic-git.md").is_file()
+    assert (root / ".agents" / "skills" / "agentic-team" / "SKILL.md").is_file()
+    assert (root / ".agents" / "workflows" / "agentic-team.md").is_file()
+    assert b"\r\n" not in (root / ".agents" / "skills" / "agentic-team" / "SKILL.md").read_bytes()
+    assert b"\r\n" not in (root / ".agents" / "workflows" / "agentic-team.md").read_bytes()
     assert b"\r\n" not in agy_skill.read_bytes()
     assert b"\r\n" not in agy_workflow.read_bytes()
     assert (root / ".agents" / "rules" / "sdd-workflow.md").is_file()
@@ -61,7 +65,7 @@ def test_all_six_adapters_compile_valid_native_files(tmp_path: Path, monkeypatch
     # Gemini CLI — verify every generated TOML file parses cleanly with stdlib tomllib
     assert (root / "GEMINI.md").is_file()
     toml_files = list((root / ".gemini" / "commands").glob("*.toml"))
-    assert len(toml_files) == 13
+    assert len(toml_files) == 14
     for tf in toml_files:
         parsed = tomllib.loads(tf.read_text(encoding="utf-8"))
         assert parsed["description"]

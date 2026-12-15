@@ -15,8 +15,8 @@ All inspection/check commands support `--json` for deterministic consumption by 
 ## `atool` CLI Reference
 
 ### Initialization, Migration, Sync & Upgrade
-- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--branch-per-spec] [--git-workflow] [--no-git] [--non-interactive] [--force] [--json]`
-- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--design-skill <name>] [--git-workflow] [--no-git] [--non-interactive] [--json]`
+- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--branch-per-spec] [--git-workflow] [--mode <individual|team>] [--team] [--no-git] [--non-interactive] [--force] [--json]`
+- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--design-skill <name>] [--git-workflow] [--mode <individual|team>] [--team] [--no-git] [--non-interactive] [--json]`
 - `atool sync [--upgrade] [--force] [--json]`
 - `atool upgrade [--force] [--json]`
 
@@ -24,7 +24,7 @@ All inspection/check commands support `--json` for deterministic consumption by 
 - `atool status [--json]`
 - `atool brief [--memory-limit N] [--json]`
 - `atool check [--phase context|grill|db|design|roadmap|spec|plan|implement|verify|feature|fix] [--spec <id>] [--json]`
-- `atool approve <project-context|database|design|roadmap|spec|fix|batch> [id] [--force] [--json]`
+- `atool approve <project-context|database|design|roadmap|architecture-map|contract|spec|fix|batch> [id] [--force] [--json]`
 
 ### Configuration
 - `atool config show [--json]`
@@ -42,6 +42,25 @@ All inspection/check commands support `--json` for deterministic consumption by 
 - `atool git release [--bump auto|major|minor|patch] [--pre alpha|beta|rc] [--confirm-prod] [--no-changelog] [--push] [--deploy] [--dry-run] [--json]`
 - `atool git push [--remote <name>] [--tags] [--json]`
 - `atool git deploy-prep [--env dev|prod] [--deploy] [--confirm-prod] [--json]`
+
+### Optional Multi-Developer & Team Mode
+- `atool team status [--dev <id>] [--json]`
+- `atool team init [--seed-git/--no-seed-git] [--sync/--no-sync] [--json]`
+- `atool team mode <individual|team> [--sync/--no-sync] [--json]`
+- `atool team whoami [--dev <id>] [--json]`
+- `atool team member add <id> --name "<Name>" [--role lead|developer|shared-owner] [--email "<email>"] [--team "<squad>"] [--json]`
+- `atool team member list [--role <role>] [--team <squad>] [--json]`
+- `atool team member remove <id> [--json]`
+- `atool team contract new <id> --owner <member-id> [--kind api|service|data|event|ui|schema] [--provider <module>] [--consumer <target> ...] [--title "<title>"] [--json]`
+- `atool team contract list [--status draft|approved] [--owner <member-id>] [--json]`
+- `atool team assign <spec-id> --owner <member-id> [--module <mod>] [--path <glob> ...] [--shared <res-id> ...] [--provides <cid> ...] [--consumes <cid> ...] [--db-schema <table> ...] [--migration-path <glob> ...] [--integration-point "<note>" ...] [--force] [--json]`
+- `atool team unassign <spec-id> [--json]`
+- `atool team validate [--json]`
+- `atool team deps <spec-id> [--json]`
+- `atool team check <spec-id> [--file <path> ...] [--context dev|check|verify|integrate] [--override] [--json]`
+- `atool team board [--render/--no-render] [--owner <id>] [--status <status>] [--json]`
+- `atool team my-work [--dev <id>] [--json]`
+- `atool team integrate <spec-id> [--skip-verify] [--force] [--json]`
 
 ### Roadmap Lifecycle & Day-2 Changes
 - `atool roadmap validate [--json]`
@@ -81,3 +100,4 @@ All inspection/check commands support `--json` for deterministic consumption by 
 | `/agentic-feature` | 7 (Day-2 Intake) | Analyst / Planner | Sanitized `specs/FEAT-NNN-<slug>/spec.md` or `docs/changes/BATCH-NNN-<slug>.md` draft (zero coding) |
 | `/agentic-fix` | 7 (Day-2 Intake) | Diagnostics / Analyst | Sanitized `specs/FIX-NNN-<slug>/fix.md` or `docs/changes/BATCH-NNN-<slug>.md` draft (zero coding) |
 | `/agentic-git` | 7 (Optional Git) | Git & Release Manager | Guarded branching, AI-authored Conventional Commits, SemVer releases, conflict-safe merges & deploy prep via `atool git` |
+| `/agentic-team` | 8 (Optional Team) | Planner / Reviewer | Architectural boundaries (`architecture-map.yaml`), cross-feature contracts, conflict-free assignments, boundary audits, `BOARD.md` & integration verification via `atool team` |

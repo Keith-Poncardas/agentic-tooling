@@ -34,9 +34,13 @@ agentic-tooling/
 │   ├── memory.py                        # Structured Markdown CRUD for `.agentic/memory/`
 │   ├── git_utils.py                     # Optional Git guard rails, preflight, branching & Conventional Commits
 │   ├── git_release.py                   # SemVer analysis, manifest/changelog sync, conflict-safe merge, hotfix, release & deploy-prep
+│   ├── team.py                          # Optional Individual vs Team Mode, roster CRUD & developer identity resolution
+│   ├── team_boundaries.py               # Hybrid `docs/team/` boundary/contract/assignment schemas & deterministic overlap validator
+│   ├── team_guards.py                   # Cross-feature dependency analysis, contract-first readiness & boundary conflict guards
+│   ├── team_board.py                    # Centralized team coordination board (`BOARD.md`), developer views & integration gate
 │   ├── adapters/                        # Multi-agent compilers (`generic`, `antigravity`, `claude`, `cursor`, `copilot`, `gemini`) + dynamic rules
-│   ├── commands/                        # Typer command handlers (`init`, `migrate`, `sync`, `check`, `brief`, `config`, `git`, `roadmap`, `verify`, `memory`, `skill`)
-│   └── assets/                          # Bundled `core/` (rules, agents, 13 skills, prompts, templates) & `starters/`
+│   ├── commands/                        # Typer command handlers (`init`, `migrate`, `sync`, `check`, `brief`, `config`, `git`, `team`, `roadmap`, `verify`, `memory`, `skill`)
+│   └── assets/                          # Bundled `core/` (rules, agents, 14 skills, prompts, templates) & `starters/`
 └── tests/                               # Isolated `tmp_path` pytest suite covering init, migrate, adapters, drift, roadmap, design, Day-2, and E2E
 ```
 

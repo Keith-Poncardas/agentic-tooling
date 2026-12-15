@@ -68,13 +68,13 @@ def approve_command(
     artifact: Annotated[
         str,
         typer.Argument(
-            help="Artifact to approve: project-context, database, design, roadmap, spec, fix, or batch."
+            help="Artifact to approve: project-context, database, design, roadmap, architecture-map, contract, spec, fix, or batch."
         ),
     ],
     spec_id: Annotated[
         str | None,
         typer.Argument(
-            help="Target ID (required when artifact is 'spec', 'fix', or 'batch', e.g., FEAT-001, FIX-001, BATCH-001)."
+            help="Target ID (required when artifact is 'spec', 'fix', 'batch', or 'contract', e.g., FEAT-001, auth-api)."
         ),
     ] = None,
     force: Annotated[

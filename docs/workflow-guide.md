@@ -172,3 +172,17 @@ Enabling `workflow.git.enabled: true` automatically compiles dynamic `git-workfl
 - **Conventional Commits (`atool git commit` / `/agentic-git`):** Validates `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, blocks unguarded commits on `main`, and runs lightweight `lint`/`typecheck` checks.
 - **SemVer Releases & Conflict-Safe Merges (`atool git version|merge|release|push`):** Computes `MAJOR.MINOR.PATCH` + pre-release bumps (`develop` pre-releases vs `main` prod releases), syncs manifests + `CHANGELOG.md`, tags `v`-prefixed releases, requires full `atool verify` + `--confirm-prod` for production, aborts merge conflicts cleanly without data loss, and back-merges hotfixes into `develop`.
 - **Safe Opt-In Deployment Prep (`atool git deploy-prep`):** Verifies branch separation, SemVer tag on `HEAD`, and passing checks without ever auto-deploying unless `--deploy` (and `--confirm-prod` for prod) is explicitly passed and `commands.deploy_dev` / `commands.deploy_prod` is configured.
+
+---
+
+## Optional Module — Multi-Developer & Team Development Mode (`/agentic-team` & `atool team`)
+
+Opt in per project via `atool init --team`, `atool migrate --mode team`, or `atool team init` (default `workflow.mode: individual` remains zero-overhead for solo developers).
+
+Enabling `workflow.mode: team` compiles dynamic `team-workflow` rules across all enabled AI agent adapters (and prunes them cleanly if switched back to `individual`).
+
+- **Architecture-First Boundaries (`docs/team/architecture-map.yaml`):** Partition modules, disjoint file/directory globs, read-only shared resources (with explicit `shared-owner` & optional `foundation_spec`), and DB schema/migration ownership; validate with `atool team validate` and lock via `atool approve architecture-map`.
+- **Versioned Cross-Feature Contracts (`docs/team/contracts/<id>.md`):** Author contracts with `atool team contract new` and approve via `atool approve contract <id>` (Hard Ambiguity Gate + SHA-256 drift detection in `atool check`).
+- **Low-Conflict Task Distribution (`docs/team/features/<spec-id>.yaml`):** Assign specs with `atool team assign` (pre-checking boundary/DB/contract conflicts), check readiness with `atool team deps <spec-id>`, and unlock contract-first parallel `IN PROGRESS` work across distinct owners.
+- **Boundary Conflict Guards (`atool team check`):** Enforce `workflow.team.boundary_enforcement` (`strict | warn | off`) against modified files, shared resources, DB migrations, and contract drift.
+- **Centralized Tracking & Integration Gate (`atool team board|my-work|integrate`):** Track all 6 states (`Not Started`, `In Progress`, `Implemented`, `Pending Integration`, `Integration Completed`, `Blocked`), render `docs/team/BOARD.md`, and transition `PENDING INTEGRATION` → `INTEGRATION COMPLETED` only after `specs/<id>/integration.md`, `atool verify`, zero drift, and upstream completion pass.

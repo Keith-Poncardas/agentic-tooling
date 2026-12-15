@@ -23,8 +23,18 @@ _ANY_HEADING_RE = re.compile(r"^(#{1,6})\s+", re.MULTILINE)
 _UNCHECKED_ITEM_RE = re.compile(r"^\s*[-*]\s+\[\s\]\s+(.+?)\s*$", re.MULTILINE)
 
 VALID_STATUSES = {"draft", "approved", "not-applicable"}
-VALID_ARTIFACTS = {"project-context", "database", "design", "roadmap", "spec", "fix", "batch"}
-_TERMINAL_SPEC_STATUSES = {"IMPLEMENTED", "SUPERSEDED"}
+VALID_ARTIFACTS = {
+    "project-context",
+    "database",
+    "design",
+    "roadmap",
+    "spec",
+    "fix",
+    "batch",
+    "architecture-map",
+    "contract",
+}
+_TERMINAL_SPEC_STATUSES = {"IMPLEMENTED", "INTEGRATION COMPLETED", "SUPERSEDED"}
 
 
 class ArtifactError(ValueError):
@@ -228,6 +238,32 @@ def read_roadmap_artifact(path: Path) -> ArtifactState:
     )
 
 
+def read_architecture_map_artifact(path: Path) -> ArtifactState:
+    """Inspect `docs/team/architecture-map.yaml` metadata and structural payload hash."""
+    rel = path.as_posix()
+    if not path.is_file():
+        return ArtifactState(name="architecture-map", path=rel, exists=False)
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ArtifactError(f"Architecture map YAML must be a mapping: {path}")
+    meta = raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}
+    payload = {
+        "modules": raw.get("modules", []),
+        "shared_resources": raw.get("shared_resources", []),
+    }
+    upstream = meta.get("upstream_hashes")
+    return ArtifactState(
+        name="architecture-map",
+        path=rel,
+        exists=True,
+        status=str(meta["status"]) if "status" in meta and meta["status"] is not None else None,
+        version=int(meta["version"]) if "version" in meta and meta["version"] is not None else None,
+        updated_at=str(meta["updated_at"]) if meta.get("updated_at") else None,
+        content_hash=compute_payload_hash(payload),
+        upstream_hashes=dict(upstream) if isinstance(upstream, dict) else {},
+    )
+
+
 def check_project_state(
     paths: ProjectPaths,
     config: dict[str, Any],
@@ -240,6 +276,7 @@ def check_project_state(
 
     db_enabled = bool(config.get("workflow", {}).get("database", {}).get("enabled", True))
     design_enabled = bool(config.get("workflow", {}).get("design", {}).get("enabled", True))
+    team_mode = str(config.get("workflow", {}).get("mode", "individual")).strip().lower() == "team"
     norm_phase = phase.strip().lower() if phase else None
 
     try:
@@ -323,6 +360,36 @@ def check_project_state(
                 batch_state = ArtifactState(name=key, path=batch_file.as_posix(), exists=True)
                 findings.append(CheckFinding("error", key, "invalid_frontmatter", str(exc)))
             artifacts[key] = batch_state
+
+    arch_state: ArtifactState | None = None
+    contract_states: dict[str, ArtifactState] = {}
+    if team_mode:
+        if paths.team_architecture_map_file.is_file():
+            try:
+                arch_state = read_architecture_map_artifact(paths.team_architecture_map_file)
+            except (ArtifactError, yaml.YAMLError) as exc:
+                arch_state = ArtifactState(
+                    name="architecture-map",
+                    path=paths.team_architecture_map_file.as_posix(),
+                    exists=True,
+                )
+                findings.append(
+                    CheckFinding("error", "architecture-map", "invalid_yaml", str(exc))
+                )
+            artifacts["architecture-map"] = arch_state
+        if paths.team_contracts_dir.is_dir():
+            for contract_file in sorted(paths.team_contracts_dir.glob("*.md")):
+                cid = contract_file.stem.strip().lower()
+                key = f"contract:{cid}"
+                try:
+                    c_state = read_markdown_artifact(contract_file, key)
+                except (ArtifactError, yaml.YAMLError) as exc:
+                    c_state = ArtifactState(
+                        name=key, path=contract_file.as_posix(), exists=True
+                    )
+                    findings.append(CheckFinding("error", key, "invalid_frontmatter", str(exc)))
+                artifacts[key] = c_state
+                contract_states[cid] = c_state
 
     db_active = db_enabled and db_state.status != "not-applicable"
     design_active = design_enabled and design_state.status != "not-applicable"
@@ -420,6 +487,10 @@ def check_project_state(
                 _check_upstream_hash(roadmap_state, "design", design_state, findings)
         if norm_phase in {"plan", "implement", "verify"} and spec_id:
             _check_spec_readiness_gate(paths, spec_id, findings)
+            if team_mode:
+                _check_team_spec_contracts_and_drift(
+                    paths, spec_id, artifacts, arch_state, contract_states, findings
+                )
     else:
         # Full project check across all existing artifacts
         if ctx_state.exists and ctx_state.status != "approved":
@@ -479,6 +550,44 @@ def check_project_state(
                     _check_upstream_hash(state, "database", db_state, findings)
                 if design_active and design_state.exists:
                     _check_upstream_hash(state, "design", design_state, findings)
+                if team_mode:
+                    if arch_state is not None and arch_state.exists:
+                        _check_upstream_hash(state, "architecture_map", arch_state, findings)
+                    for u_key in state.upstream_hashes:
+                        if u_key.startswith("contract:"):
+                            cid = u_key.split(":", 1)[1].strip().lower()
+                            c_up = contract_states.get(cid)
+                            if c_up is not None and c_up.exists:
+                                _check_upstream_hash(state, u_key, c_up, findings)
+        if team_mode:
+            if arch_state is not None and arch_state.exists:
+                if arch_state.status != "approved":
+                    findings.append(
+                        CheckFinding(
+                            "warn",
+                            "architecture-map",
+                            "not_approved",
+                            f"docs/team/architecture-map.yaml status is '{arch_state.status or 'unset'}' (expected 'approved').",
+                        )
+                    )
+                _check_upstream_hash(arch_state, "project_context", ctx_state, findings)
+                if db_active and db_state.exists:
+                    _check_upstream_hash(arch_state, "database", db_state, findings)
+                if design_active and design_state.exists:
+                    _check_upstream_hash(arch_state, "design", design_state, findings)
+            for cid, c_state in sorted(contract_states.items()):
+                if c_state.status != "approved":
+                    findings.append(
+                        CheckFinding(
+                            "warn",
+                            f"contract:{cid}",
+                            "not_approved",
+                            f"docs/team/contracts/{cid}.md status is '{c_state.status or 'unset'}' (expected 'approved').",
+                        )
+                    )
+                _check_upstream_hash(c_state, "project_context", ctx_state, findings)
+                if arch_state is not None and arch_state.exists:
+                    _check_upstream_hash(c_state, "architecture_map", arch_state, findings)
 
     return CheckReport(phase=norm_phase, artifacts=artifacts, findings=findings)
 
@@ -651,6 +760,91 @@ def approve_artifact(
             upstream_hashes=upstream,
         )
 
+    if norm_artifact == "architecture-map":
+        if not paths.team_architecture_map_file.is_file():
+            raise ArtifactError(
+                f"Missing {paths.team_architecture_map_file}. Run 'atool team init' first."
+            )
+        raw = yaml.safe_load(paths.team_architecture_map_file.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ArtifactError("docs/team/architecture-map.yaml must be a YAML mapping.")
+        meta = raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}
+        version = int(meta.get("version", 0)) + 1
+        raw["metadata"] = {
+            "artifact": "architecture-map",
+            "status": status,
+            "version": version,
+            "updated_at": now,
+            "upstream_hashes": upstream,
+        }
+        header = (
+            "# Agentic Tooling (atool) Team Architecture & Boundary Map\n"
+            "# Defines module ownership, file/directory globs, shared resources, and DB schema boundaries.\n\n"
+        )
+        paths.team_architecture_map_file.write_text(
+            header + yaml.safe_dump(raw, sort_keys=False, allow_unicode=True),
+            encoding="utf-8",
+            newline="\n",
+        )
+        content_hash = compute_payload_hash(
+            {
+                "modules": raw.get("modules", []),
+                "shared_resources": raw.get("shared_resources", []),
+            }
+        )
+        return ApprovalResult(
+            artifact="architecture-map",
+            files_updated=[paths.team_architecture_map_file.relative_to(paths.root).as_posix()],
+            status=status,
+            version=version,
+            updated_at=now,
+            content_hash=content_hash,
+            upstream_hashes=upstream,
+        )
+
+    if norm_artifact == "contract":
+        if not spec_id:
+            raise ArtifactError(
+                "Contract ID is required when approving a contract (e.g., 'atool approve contract auth-api')."
+            )
+        cid = spec_id.strip().lower()
+        contract_md = paths.team_contracts_dir / f"{cid}.md"
+        if not contract_md.is_file():
+            raise ArtifactError(
+                f"Contract file not found: docs/team/contracts/{cid}.md. "
+                f"Create it with 'atool team contract new {cid} --owner <id>'."
+            )
+        if status == "approved" and not force:
+            _meta, raw_body = parse_frontmatter(contract_md.read_text(encoding="utf-8"))
+            unresolved = find_unresolved_ambiguities(raw_body)
+            if unresolved:
+                raise ArtifactError(
+                    f"Cannot approve contract:{cid}: {len(unresolved)} unresolved item(s) remain "
+                    "under 'Open Questions & Ambiguities'. Resolve them first (or pass --force to override)."
+                )
+        contract_upstream = dict(upstream)
+        if paths.team_architecture_map_file.is_file():
+            arch_hash = read_architecture_map_artifact(paths.team_architecture_map_file).content_hash
+            if arch_hash:
+                contract_upstream["architecture_map"] = arch_hash
+        version, content_hash = _stamp_markdown(
+            contract_md,
+            artifact_name="contract",
+            status=status,
+            now=now,
+            upstream_hashes=contract_upstream,
+            preserve_extra_keys=True,
+        )
+        return ApprovalResult(
+            artifact=f"contract:{cid}",
+            files_updated=[contract_md.relative_to(paths.root).as_posix()],
+            status=status,
+            version=version,
+            updated_at=now,
+            content_hash=content_hash,
+            upstream_hashes=contract_upstream,
+        )
+
     # norm_artifact in {"spec", "fix", "batch"}
     if not spec_id:
         examples = {"fix": "FIX-001", "batch": "BATCH-001", "spec": "P1-S1"}
@@ -700,12 +894,26 @@ def approve_artifact(
                 "(or pass --force to override)."
             )
 
+    spec_upstream = dict(upstream)
+    team_mode = str(config.get("workflow", {}).get("mode", "individual")).strip().lower() == "team"
+    if team_mode and label in {"spec", "fix"} and spec_id:
+        if paths.team_architecture_map_file.is_file():
+            arch_hash = read_architecture_map_artifact(paths.team_architecture_map_file).content_hash
+            if arch_hash:
+                spec_upstream["architecture_map"] = arch_hash
+        for cid in _read_feature_contract_ids(paths, spec_id):
+            c_path = paths.team_contracts_dir / f"{cid}.md"
+            if c_path.is_file():
+                c_hash = read_markdown_artifact(c_path, f"contract:{cid}").content_hash
+                if c_hash:
+                    spec_upstream[f"contract:{cid}"] = c_hash
+
     version, content_hash = _stamp_markdown(
         target_md,
         artifact_name=f"{label}:{spec_id}",
         status=status,
         now=now,
-        upstream_hashes=upstream,
+        upstream_hashes=spec_upstream,
     )
     return ApprovalResult(
         artifact=f"{label}:{spec_id}",
@@ -714,7 +922,7 @@ def approve_artifact(
         version=version,
         updated_at=now,
         content_hash=content_hash,
-        upstream_hashes=upstream,
+        upstream_hashes=spec_upstream,
     )
 
 
@@ -724,19 +932,121 @@ def _stamp_markdown(
     status: str,
     now: str,
     upstream_hashes: dict[str, str],
+    preserve_extra_keys: bool = False,
 ) -> tuple[int, str]:
     meta, body = parse_frontmatter(path.read_text(encoding="utf-8"))
     version = int(meta.get("version", 0)) + 1
     new_meta: dict[str, Any] = {
         "artifact": meta.get("artifact", artifact_name),
-        "status": status,
-        "version": version,
-        "updated_at": now,
     }
+    if preserve_extra_keys:
+        for key, value in meta.items():
+            if key not in {"artifact", "status", "version", "updated_at", "upstream_hashes"}:
+                new_meta[key] = value
+    new_meta["status"] = status
+    new_meta["version"] = version
+    new_meta["updated_at"] = now
     if upstream_hashes:
         new_meta["upstream_hashes"] = upstream_hashes
     path.write_text(render_frontmatter(new_meta, body), encoding="utf-8", newline="\n")
     return version, compute_body_hash(body)
+
+
+def _read_feature_contract_ids(paths: ProjectPaths, spec_id: str) -> list[str]:
+    feat_file = paths.team_features_dir / f"{spec_id.strip()}.yaml"
+    if not feat_file.is_file():
+        return []
+    try:
+        raw = yaml.safe_load(feat_file.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return []
+    if not isinstance(raw, dict):
+        return []
+    ids: list[str] = []
+    for field_name in ("consumes_contracts", "provides_contracts"):
+        vals = raw.get(field_name) or []
+        if isinstance(vals, list):
+            for item in vals:
+                clean = str(item).strip().lower()
+                if clean and clean not in ids:
+                    ids.append(clean)
+    return ids
+
+
+def _check_team_spec_contracts_and_drift(
+    paths: ProjectPaths,
+    spec_id: str,
+    artifacts: dict[str, ArtifactState],
+    arch_state: ArtifactState | None,
+    contract_states: dict[str, ArtifactState],
+    findings: list[CheckFinding],
+) -> None:
+    feat_file = paths.team_features_dir / f"{spec_id.strip()}.yaml"
+    if not feat_file.is_file():
+        return
+    try:
+        raw = yaml.safe_load(feat_file.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return
+    if not isinstance(raw, dict):
+        return
+
+    consumes = raw.get("consumes_contracts") or []
+    if isinstance(consumes, list):
+        for item in consumes:
+            cid = str(item).strip().lower()
+            if not cid:
+                continue
+            c_state = contract_states.get(cid)
+            if c_state is None or not c_state.exists:
+                findings.append(
+                    CheckFinding(
+                        "warn",
+                        f"contract:{cid}",
+                        "missing_contract",
+                        f"Spec '{spec_id}' consumes missing contract 'docs/team/contracts/{cid}.md'.",
+                    )
+                )
+                continue
+            if c_state.status != "approved":
+                findings.append(
+                    CheckFinding(
+                        "warn",
+                        f"contract:{cid}",
+                        "unapproved_contract",
+                        f"Spec '{spec_id}' consumes contract '{cid}' whose status is '{c_state.status or 'unset'}' (expected 'approved').",
+                    )
+                )
+            else:
+                c_path = paths.team_contracts_dir / f"{cid}.md"
+                if c_path.is_file():
+                    _, c_body = parse_frontmatter(c_path.read_text(encoding="utf-8"))
+                    unresolved = find_unresolved_ambiguities(c_body)
+                    if unresolved:
+                        findings.append(
+                            CheckFinding(
+                                "warn",
+                                f"contract:{cid}",
+                                "unapproved_contract",
+                                f"Spec '{spec_id}' consumes contract '{cid}' which still has {len(unresolved)} unresolved open question(s).",
+                            )
+                        )
+
+    # Check spec upstream drift against architecture_map and recorded contract hashes
+    spec_folder = paths.find_spec_dir(spec_id)
+    if spec_folder is None:
+        return
+    spec_state = artifacts.get(f"spec:{spec_folder.name}") or artifacts.get(f"fix:{spec_folder.name}")
+    if spec_state is None:
+        return
+    if arch_state is not None and arch_state.exists:
+        _check_upstream_hash(spec_state, "architecture_map", arch_state, findings)
+    for u_key in spec_state.upstream_hashes:
+        if u_key.startswith("contract:"):
+            cid = u_key.split(":", 1)[1].strip().lower()
+            c_up = contract_states.get(cid)
+            if c_up is not None and c_up.exists:
+                _check_upstream_hash(spec_state, u_key, c_up, findings)
 
 
 def _load_roadmap_spec_statuses(paths: ProjectPaths) -> dict[str, str]:

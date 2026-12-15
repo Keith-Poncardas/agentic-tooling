@@ -45,6 +45,7 @@ def build_project_brief(
     report = check_project_state(paths, config, phase=None)
     db_enabled = bool(config["workflow"]["database"]["enabled"])
     design_enabled = bool(config["workflow"]["design"]["enabled"])
+    team_mode = str(config.get("workflow", {}).get("mode", "individual")).strip().lower() == "team"
 
     canonical_docs = {
         "raw_requirements": _file_summary(paths, paths.raw_requirements_file),
@@ -74,12 +75,20 @@ def build_project_brief(
                 recommended_read_order.append(design_file.relative_to(paths.root).as_posix())
     if paths.roadmap_yaml_file.is_file():
         recommended_read_order.append(paths.roadmap_yaml_file.relative_to(paths.root).as_posix())
+    if team_mode:
+        for team_file in (
+            paths.team_architecture_map_file,
+            paths.team_roster_file,
+            paths.team_board_file,
+        ):
+            if team_file.is_file():
+                recommended_read_order.append(team_file.relative_to(paths.root).as_posix())
     for kind in CANONICAL_MEMORY_KINDS:
         mem_file = paths.memory_dir / MEMORY_FILES[kind]
         if mem_file.is_file() and memory_digest.get(kind):
             recommended_read_order.append(mem_file.relative_to(paths.root).as_posix())
 
-    return {
+    result: dict[str, Any] = {
         "project": {
             "name": config["project"]["name"],
             "description": config["project"].get("description", ""),
@@ -96,6 +105,9 @@ def build_project_brief(
         "drift_findings": [f.to_dict() for f in report.findings],
         "recommended_read_order": recommended_read_order,
     }
+    if team_mode:
+        result["team"] = _collect_team_digest(paths, config)
+    return result
 
 
 def _file_summary(paths: ProjectPaths, file_path: Path) -> dict[str, Any]:
@@ -127,6 +139,8 @@ def _collect_roadmap_digest(paths: ProjectPaths) -> dict[str, Any]:
         "counts": {st: 0 for st in VALID_SPEC_STATUSES},
         "in_progress": [],
         "implemented": [],
+        "pending_integration": [],
+        "integration_completed": [],
         "planned": [],
         "blocked": [],
         "next_eligible": None,
@@ -140,6 +154,8 @@ def _collect_roadmap_digest(paths: ProjectPaths) -> dict[str, Any]:
     buckets: dict[str, list[dict[str, Any]]] = {
         "IN PROGRESS": [],
         "IMPLEMENTED": [],
+        "PENDING INTEGRATION": [],
+        "INTEGRATION COMPLETED": [],
         "PLANNED": [],
         "BLOCKED": [],
     }
@@ -175,6 +191,8 @@ def _collect_roadmap_digest(paths: ProjectPaths) -> dict[str, Any]:
         "counts": counts,
         "in_progress": buckets["IN PROGRESS"],
         "implemented": buckets["IMPLEMENTED"],
+        "pending_integration": buckets["PENDING INTEGRATION"],
+        "integration_completed": buckets["INTEGRATION COMPLETED"],
         "planned": buckets["PLANNED"],
         "blocked": buckets["BLOCKED"],
         "next_eligible": (
@@ -220,6 +238,28 @@ def _compute_next_ids(paths: ProjectPaths) -> dict[str, str]:
         "feature": next_change_id(data, "feature"),
         "fix": next_change_id(data, "fix"),
         "batch": next_batch_id(paths),
+    }
+
+
+def _collect_team_digest(paths: ProjectPaths, config: dict[str, Any]) -> dict[str, Any]:
+    from agentic_tooling.team import list_members
+    from agentic_tooling.team_board import build_team_board_data
+
+    board = build_team_board_data(paths, config)
+    members = list_members(paths)
+    contracts = board["contracts"]
+    return {
+        "mode": "team",
+        "roster_count": len(members),
+        "status_counts": board["status_counts"],
+        "pending_integration": board["integration_queue"],
+        "shared_resources": board["shared_resources"],
+        "contracts_summary": {
+            "total": len(contracts),
+            "approved": sum(1 for c in contracts if c["contract_status"] == "approved"),
+            "draft": sum(1 for c in contracts if c["contract_status"] != "approved"),
+        },
+        "assigned_features_count": sum(1 for f in board["features"] if f["owner"]),
     }
 
 

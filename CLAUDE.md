@@ -32,6 +32,7 @@ This repository uses **agentic-tooling (`atool`)** for 6-phase Spec-Driven Devel
 | `/agentic-feature` | Day-2 Feature Intake — Sanitize vague feature idea(s) into a context-anchored draft spec or BATCH-NNN brief (zero coding; hands off to /agentic-grill). | `core` |
 | `/agentic-fix` | Day-2 Bug Fix Intake — Diagnose root cause and sanitize vague bug report(s) into a draft fix.md or BATCH-NNN brief (zero coding; hands off to /agentic-grill). | `core` |
 | `/agentic-git` | Optional Git Workflow — Manage guarded branching, AI-authored Conventional Commits, SemVer releases, conflict-safe merges, and deployment prep via atool git. | `core` |
+| `/agentic-team` | Optional Team Mode — Partition architectural boundaries, manage roster and cross-feature contracts, assign specs conflict-free, guard boundaries, and verify integration via atool team. | `core` |
 
 ## Deterministic CLI Helpers (`atool`)
 - `atool status` / `atool brief --json` / `atool check --phase <phase> [--spec <id>] --json` — Inspect context brief, approval gates, ambiguities & SHA-256 drift

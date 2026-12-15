@@ -3,13 +3,13 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 14/20 specifications implemented (70%)
+- **Progress:** 18/20 specifications implemented (90%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 14 |
+| IMPLEMENTED | 18 |
 | IN PROGRESS | 0 |
-| PLANNED | 6 |
+| PLANNED | 2 |
 | BLOCKED | 0 |
 | SUPERSEDED | 0 |
 
@@ -45,12 +45,12 @@ GIT-WORKFLOW — Optional Git Workflow & Release Management  [STATUS: IMPLEMENTE
 FIXES — Bug Fixes & Maintenance  [STATUS: IMPLEMENTED]
     [IMPLEMENTED] FIX-001 — Add Optional Git Workflow Operating Guide to README.md
 
-TEAM-MODE — Optional Multi-Developer & Team Development Mode  [STATUS: IN PROGRESS]
+TEAM-MODE — Optional Multi-Developer & Team Development Mode  [STATUS: IMPLEMENTED]
     [IMPLEMENTED] FEAT-006 — Development Modes Config, Team Roster & Opt-In Mode Switching
-    [PLANNED    ] FEAT-007 — Architectural Feature Boundaries, Ownership & Shared Contracts Registry
-    [PLANNED    ] FEAT-008 — Cross-Feature Dependency Analysis, Contract Drift Locks & Boundary Conflict Guards
-    [PLANNED    ] FEAT-009 — Centralized Team Coordination Board, Extended Integration Lifecycle & Developer Views
-    [PLANNED    ] FEAT-010 — Dynamic Team Adapter Rules, /agentic-team Skill, SDD Skill Hooks & README Operating Guide
+    [IMPLEMENTED] FEAT-007 — Architectural Feature Boundaries, Ownership & Shared Contracts Registry
+    [IMPLEMENTED] FEAT-008 — Cross-Feature Dependency Analysis, Contract Drift Locks & Boundary Conflict Guards
+    [IMPLEMENTED] FEAT-009 — Centralized Team Coordination Board, Extended Integration Lifecycle & Developer Views
+    [IMPLEMENTED] FEAT-010 — Dynamic Team Adapter Rules, /agentic-team Skill, SDD Skill Hooks & README Operating Guide
 
 ```
 
@@ -205,7 +205,7 @@ TEAM-MODE — Optional Multi-Developer & Team Development Mode  [STATUS: IN PROG
 - **Depends on:** None
 - **Completed at:** `2026-12-04T14:58:19Z`
 
-### TEAM-MODE — Optional Multi-Developer & Team Development Mode (`IN PROGRESS`)
+### TEAM-MODE — Optional Multi-Developer & Team Development Mode (`IMPLEMENTED`)
 **Milestone:** Opt-in Individual vs Team modes with architectural feature isolation, contract/dependency governance, integration tracking, and multi-agent team workflows
 
 #### `[IMPLEMENTED]` `[FEATURE]` FEAT-006: Development Modes Config, Team Roster & Opt-In Mode Switching
@@ -217,34 +217,38 @@ TEAM-MODE — Optional Multi-Developer & Team Development Mode  [STATUS: IN PROG
   - [x] atool init and atool migrate support --mode/--team flags and interactive mode prompt defaulting to individual in -y
   - [x] docs/team/roster.yaml manages developers/squads (id, name, email, role) and resolves active developer via --dev, ATOOL_DEVELOPER, or git config user.email
 
-#### `[PLANNED]` `[FEATURE]` FEAT-007: Architectural Feature Boundaries, Ownership & Shared Contracts Registry
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-007: Architectural Feature Boundaries, Ownership & Shared Contracts Registry
 - **Objective:** Define hybrid low-conflict docs/team/ schemas (architecture-map.yaml, contracts/<id>.md, isolated features/<spec-id>.yaml) covering feature ownership, file/directory globs, shared components/services/utilities, cross-feature API/data contracts, and DB schema/migration ownership with deterministic validation via atool team validate and atool team assign.
 - **Depends on:** FEAT-006
+- **Completed at:** `2026-12-15T13:10:20Z`
 - **Acceptance Criteria:**
-  - [ ] Canonical docs/team/ schemas store architecture map, shared component/DB ownership, versioned contracts with frontmatter, and isolated per-spec feature files
-  - [ ] atool team validate deterministically catches overlapping file/directory ownership, conflicting DB table/migration owners, unowned shared primitives, and undefined contract references
-  - [ ] atool team assign validates roster membership, ownership boundaries, and contract readiness before assigning a spec
+  - [x] Canonical docs/team/ schemas store architecture map, shared component/DB ownership, versioned contracts with frontmatter, and isolated per-spec feature files
+  - [x] atool team validate deterministically catches overlapping file/directory ownership, conflicting DB table/migration owners, unowned shared primitives, and undefined contract references
+  - [x] atool team assign validates roster membership, ownership boundaries, and contract readiness before assigning a spec
 
-#### `[PLANNED]` `[FEATURE]` FEAT-008: Cross-Feature Dependency Analysis, Contract Drift Locks & Boundary Conflict Guards
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-008: Cross-Feature Dependency Analysis, Contract Drift Locks & Boundary Conflict Guards
 - **Objective:** Analyze cross-feature dependencies and shared contract prerequisites before task start, integrate contract/architecture-map SHA-256 drift detection into atool approve/check, enforce configurable boundary_enforcement (strict|warn|off) against working-tree/diff changes and shared/DB governance rules, and allow owner-isolated parallel IN PROGRESS specs in Team Mode.
 - **Depends on:** FEAT-006, FEAT-007
+- **Completed at:** `2026-12-15T13:21:58Z`
 - **Acceptance Criteria:**
-  - [ ] Dependent features in Team Mode unlock for contract-first parallel work once required upstream shared contracts are approved while blocking undefined or draft contracts
-  - [ ] atool approve and atool check track SHA-256 drift across architecture-map.yaml and docs/team/contracts/*.md
-  - [ ] Boundary conflict guards enforce configurable strict/warn/off policy across file globs, shared primitives, and DB migrations while permitting owner-isolated parallel IN PROGRESS specs
+  - [x] Dependent features in Team Mode unlock for contract-first parallel work once required upstream shared contracts are approved while blocking undefined or draft contracts
+  - [x] atool approve and atool check track SHA-256 drift across architecture-map.yaml and docs/team/contracts/*.md
+  - [x] Boundary conflict guards enforce configurable strict/warn/off policy across file globs, shared primitives, and DB migrations while permitting owner-isolated parallel IN PROGRESS specs
 
-#### `[PLANNED]` `[FEATURE]` FEAT-009: Centralized Team Coordination Board, Extended Integration Lifecycle & Developer Views
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-009: Centralized Team Coordination Board, Extended Integration Lifecycle & Developer Views
 - **Objective:** Add first-class PENDING INTEGRATION and INTEGRATION COMPLETED Team Mode statuses to roadmap.yaml, enforce the specs/<id>/integration.md verification gate via atool team integrate, aggregate per-spec state into generated docs/team/BOARD.md and ROADMAP.md, and expose atool team board, atool team my-work, and Team Mode digests in atool brief --json.
 - **Depends on:** FEAT-006, FEAT-007, FEAT-008
+- **Completed at:** `2026-12-15T14:14:17Z`
 - **Acceptance Criteria:**
-  - [ ] Team Mode tracks all 6 states (PLANNED, IN PROGRESS, IMPLEMENTED, PENDING INTEGRATION, INTEGRATION COMPLETED, BLOCKED) while Individual Mode remains strictly 5-status backward-compatible
-  - [ ] atool team integrate enforces specs/<id>/integration.md criteria, passing atool verify, zero contract drift, and upstream IMPLEMENTED dependencies before marking INTEGRATION COMPLETED
-  - [ ] atool team board, atool team my-work, generated docs/team/BOARD.md, and atool brief --json clearly surface developer assignments, available shared components, and blocking dependencies
+  - [x] Team Mode tracks all 6 states (PLANNED, IN PROGRESS, IMPLEMENTED, PENDING INTEGRATION, INTEGRATION COMPLETED, BLOCKED) while Individual Mode remains strictly 5-status backward-compatible
+  - [x] atool team integrate enforces specs/<id>/integration.md criteria, passing atool verify, zero contract drift, and upstream IMPLEMENTED dependencies before marking INTEGRATION COMPLETED
+  - [x] atool team board, atool team my-work, generated docs/team/BOARD.md, and atool brief --json clearly surface developer assignments, available shared components, and blocking dependencies
 
-#### `[PLANNED]` `[FEATURE]` FEAT-010: Dynamic Team Adapter Rules, /agentic-team Skill, SDD Skill Hooks & README Operating Guide
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-010: Dynamic Team Adapter Rules, /agentic-team Skill, SDD Skill Hooks & README Operating Guide
 - **Objective:** Compile dynamic team-workflow rules across all 6 adapters only when workflow.mode is team (auto-pruned in individual mode), ship unified /agentic-team skill plus conditional Team Mode hooks across existing SDD skills, add a complete Team Mode operating guide to README.md and docs/, and verify end-to-end Individual and Team workflows.
 - **Depends on:** FEAT-006, FEAT-007, FEAT-008, FEAT-009
+- **Completed at:** `2026-12-15T14:24:32Z`
 - **Acceptance Criteria:**
-  - [ ] atool sync compiles dynamic team-workflow rules across all 6 adapters in team mode and prunes them cleanly in individual mode
-  - [ ] Unified /agentic-team core skill and conditional SDD skill hooks compile cleanly across all adapters including Antigravity workflows with Unix LF endings
-  - [ ] README.md includes a self-contained Team Mode Quick Start operating guide (setup, Mermaid workflow, slash commands, CLI cheat sheet, and guard rails) backed by full E2E tests
+  - [x] atool sync compiles dynamic team-workflow rules across all 6 adapters in team mode and prunes them cleanly in individual mode
+  - [x] Unified /agentic-team core skill and conditional SDD skill hooks compile cleanly across all adapters including Antigravity workflows with Unix LF endings
+  - [x] README.md includes a self-contained Team Mode Quick Start operating guide (setup, Mermaid workflow, slash commands, CLI cheat sheet, and guard rails) backed by full E2E tests

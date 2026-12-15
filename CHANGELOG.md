@@ -7,11 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [v0.4.0] - 2026-12-15
 
 ### Features
-- **team:** add optional Individual vs Team Mode, roster CRUD, and developer identity resolution (`bc102d4`)
+- **Optional Multi-Developer & Team Development Mode (`atool team` + `/agentic-team`, `FEAT-006`–`FEAT-010`):**
+  - **Development Modes & Team Roster (`FEAT-006`):** Added `workflow.mode: individual | team` (default `individual` with zero extra files/rules) and `workflow.team.*` config; interactive `--mode` / `--team` flags on `atool init` and `atool migrate`; `atool team status|init|mode|whoami|member add|list|remove` with Git-tracked `docs/team/roster.yaml` (`lead`, `developer`, `shared-owner`, optional `team` squad).
+  - **Architectural Boundaries & Shared Contracts (`FEAT-007`):** Added `docs/team/architecture-map.yaml`, versioned `docs/team/contracts/<id>.md`, and merge-conflict-safe isolated `docs/team/features/<spec-id>.yaml` via `atool team contract new|list`, `atool team assign|unassign`, and `atool team validate` enforcing disjoint file/directory globs, shared primitive ownership, DB schema/migration boundaries, and contract integrity.
+  - **Cross-Feature Dependency Analysis, Drift Locks & Boundary Guards (`FEAT-008`):** Added `atool approve architecture-map` and `atool approve contract <id>` with Hard Ambiguity Gate & SHA-256 contract drift detection in `atool check`; added `atool team deps <spec>` (contract-first parallel unlocking + `foundation_spec` locking) and `atool team check <spec>` (`strict | warn | off` enforcement across owned paths, read-only shared resources, DB migrations, and contract drift); enabled owner-isolated parallel `IN PROGRESS` specs in `atool roadmap start`.
+  - **Centralized Coordination Board, Integration Gate & Developer Views (`FEAT-009`):** Added `PENDING INTEGRATION` and `INTEGRATION COMPLETED` roadmap statuses (auto-routing verified connected specs in Team Mode), `atool team board` (rendering `docs/team/BOARD.md`), `atool team my-work` (personal queue, usable shared components, and blockers), `atool team integrate <spec>` (enforcing `specs/<id>/integration.md`, `atool verify`, zero drift, and upstream completion), and Team Mode digest in `atool brief --json`.
+  - **Dynamic Adapter Rules, `/agentic-team` Skill & Operating Guide (`FEAT-010`):** Added dynamic `team-workflow` rule compilation across all 6 adapters in Team Mode (auto-pruned in Individual Mode), bundled `/agentic-team` (`phase: 8`) core skill + conditional Team Mode hooks in core SDD skills, full Team Mode Operating Guide in `README.md`, and synchronized reference docs.
 
 ### Other Changes
-- merge: integrate fix/readme-git-workflow-guide into develop (`5cbea25`)
-- **readme:** add optional Git workflow operating guide (FIX-001) (`7aa0be9`)
+- **readme:** add optional Git workflow operating guide (`FIX-001`, `7aa0be9`)
+- merge: integrate `fix/readme-git-workflow-guide` into `develop` (`5cbea25`)
 
 ## [v0.3.0] - 2026-12-04
 

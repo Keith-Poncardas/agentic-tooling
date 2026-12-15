@@ -1,0 +1,27 @@
+# Verification Report: FEAT-010 — Dynamic Team Adapter Rules, `/agentic-team` Skill, SDD Skill Hooks & README Operating Guide
+
+## 1. Acceptance Criteria Audit
+- [x] `atool sync` compiles dynamic `team-workflow` rules across all 6 adapters (`.agents/rules/team-workflow.md`, `.cursor/rules/team-workflow.mdc`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`) when `workflow.mode == "team"`, and prunes them cleanly when switched back to `"individual"`. — *Evidence: `_inject_dynamic_team_workflow_rule()` implemented in `src/agentic_tooling/adapters/__init__.py` (L179–L214) and invoked in `sync_all_adapters()` (L59). Verified by `test_dynamic_team_workflow_rule_compiles_across_all_adapters_and_prunes_in_individual_mode` in `tests/test_team_rules_skill_and_e2e.py` (L21–L87), confirming Unix LF endings, compilation across all 6 adapters on `atool team init`, and clean pruning on `atool team mode individual`.*
+- [x] Unified `/agentic-team` core skill (`phase: 8`, kebab-case, single-line description, Unix LF) and conditional SDD skill hooks compile cleanly across all 6 adapters including Antigravity `.agents/skills/` and `.agents/workflows/`. — *Evidence: `src/agentic_tooling/assets/core/skills/agentic-team/SKILL.md` (L1–L91, `name: agentic-team`, single-line `description:`, `phase: 8`, Unix LF); conditional Team Mode hooks verified in `agentic-roadmap/SKILL.md` (L55), `agentic-spec/SKILL.md` (L22), `agentic-plan/SKILL.md` (L29), `agentic-implement/SKILL.md` (L30), and `agentic-verify/SKILL.md` (L32). Verified across all 6 adapters (14 Gemini TOML commands, Antigravity skills + workflows with LF check, Claude, Cursor, Copilot) by `test_all_six_adapters_compile_valid_native_files` in `tests/test_adapters_sync.py` (L49–L72) and `tests/test_team_rules_skill_and_e2e.py` (L49–L58), plus self-dogfood `atool upgrade` on this repository.*
+- [x] `README.md` contains a self-contained Team Mode Quick Start operating guide (opt-in setup, Mermaid lifecycle diagram, `/agentic-team` examples, complete `atool team` CLI cheat sheet, and guard rails) and `docs/{cli-and-skills-reference,workflow-guide,configuration}.md` + `docs/architecture/overview.md` stay synchronized. — *Evidence: `README.md` Section 6 (L264–L327) includes opt-in setup (`A`), Mermaid 6-state lifecycle flowchart (`B`), `/agentic-team` examples (`C`), complete `atool team` CLI cheat sheet (`D`), and conflict-prevention/solo guarantees (`E`), plus updated CLI command list (L345–L355). Synchronized reference docs verified in `docs/cli-and-skills-reference.md` (L46–L63, L103), `docs/workflow-guide.md` (L178–L188), `docs/configuration.md` (L30, L80), and `docs/architecture/overview.md` (L37+).*
+- [x] End-to-end multi-developer test in `tests/test_team_rules_skill_and_e2e.py` exercises the complete Team Mode lifecycle (roster → architecture-map → contracts → conflict-guarded assignment → contract-first parallel execution → boundary check → `PENDING INTEGRATION` → `integration.md` → `INTEGRATION COMPLETED` → board/my-work/brief) alongside Individual Mode zero-overhead verification. — *Evidence: `test_full_three_developer_team_mode_lifecycle_e2e` (`tests/test_team_rules_skill_and_e2e.py`, L89–L290) exercises 3 developers (`plat`, `dev-a`, `dev-b`), `architecture-map.yaml` + `auth-api` contract approvals, isolated per-spec assignments, foundation spec unlock, contract-first parallel starts, boundary check (`EXIT_WARN` in `dev`, `EXIT_ERROR` in `verify`, `EXIT_OK` for owned path), `PENDING INTEGRATION` → `integration.md` → `INTEGRATION COMPLETED`, and final `board`/`my-work`/`brief` assertions; Individual Mode zero-overhead verified in `test_dynamic_team_workflow_rule_compiles_across_all_adapters_and_prunes_in_individual_mode` (L43–L87).*
+- [x] All existing tests plus `tests/test_team_rules_skill_and_e2e.py` pass under `pytest` and `ruff check src tests` reports 0 errors. — *Evidence: `atool verify FEAT-010 --json` exited `0` with `uv run pytest` passing all `61 passed` tests across 19 test modules and `uv run ruff check src tests` reporting `All checks passed!`.*
+
+## 2. Design Compliance Audit *(UI-scoped specs only; mark N/A if non-UI)*
+- `N/A — non-UI` (`workflow.design.enabled: false`; CLI, adapter compiler, core skills, and documentation only).
+
+## 3. Automated Check Results (`atool verify FEAT-010`)
+| Check | Command | Status | Notes |
+|---|---|---|---|
+| Test | `uv run pytest` | Passed (`0`) | `61 passed in 126.08s` (19 test files including `test_adapters_sync.py` and `test_team_rules_skill_and_e2e.py`) |
+| Lint | `uv run ruff check src tests` | Passed (`0`) | `All checks passed!` (`0.136s`) |
+| Typecheck | *(not configured)* | Skipped | Empty in `.agentic/config.yaml` |
+| Build | *(not configured)* | Skipped | Empty in `.agentic/config.yaml` |
+
+## 4. Risks, Follow-Ups & Manual Checks
+- **Self-Dogfood Status:** `atool upgrade` was run on this repository (in Individual Mode); `.agentic/config.yaml` migrated cleanly with `workflow.mode: individual`, `/agentic-team` compiled across enabled adapters, and `.agents/rules/team-workflow.md` was verified absent (zero Individual Mode rule overhead).
+- **Release Follow-Up:** After `FEAT-010` sign-off, all 5 `TEAM-MODE` specs (`FEAT-006`–`FEAT-010`) will be `IMPLEMENTED`; `FEAT-007`–`FEAT-010` changes are currently uncommitted on `develop` and ready for `/agentic-git` commit & release when requested.
+
+## 5. Developer Sign-Off
+- **Confirmed by Developer:** Yes
+- **Date:** 2026-12-15

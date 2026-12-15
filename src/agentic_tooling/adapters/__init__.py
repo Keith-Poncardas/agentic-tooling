@@ -56,6 +56,7 @@ def sync_all_adapters(paths: ProjectPaths, config: dict[str, Any]) -> SyncReport
     assets = load_merged_assets(paths)
     _inject_dynamic_design_rule(assets, config)
     _inject_dynamic_git_workflow_rule(assets, config)
+    _inject_dynamic_team_workflow_rule(assets, config)
     enabled = ["generic", *config.get("agents", {}).get("enabled", [])]
 
     report = SyncReport(
@@ -170,6 +171,44 @@ def _inject_dynamic_git_workflow_rule(assets: AssetBundle, config: dict[str, Any
         description=f"Enforce opt-in Git workflow ({strategy}), Conventional Commits, SemVer tags, and repository guard rails.",
         body=body,
         metadata={"name": "git-workflow", "always_apply": True},
+        source_layer="generated",
+        source_path=".agentic/config.yaml",
+    )
+
+
+def _inject_dynamic_team_workflow_rule(assets: AssetBundle, config: dict[str, Any]) -> None:
+    """Synthesize a `team-workflow` rule across all enabled adapters when `workflow.mode` is `team`."""
+    workflow_cfg = config.get("workflow", {})
+    mode = str(workflow_cfg.get("mode", "individual") or "individual").strip().lower()
+    if mode != "team":
+        return
+    if "team-workflow" in assets.rules:
+        return
+
+    team_cfg = workflow_cfg.get("team", {})
+    enforcement = str(team_cfg.get("boundary_enforcement", "warn") or "warn").strip()
+    parallel_across = bool(team_cfg.get("allow_parallel_across_owners", True))
+    max_per_dev = int(team_cfg.get("max_active_per_developer", 1) or 1)
+    integration_gate = bool(team_cfg.get("require_integration_gate", True))
+    auto_branch = bool(team_cfg.get("auto_branch_per_feature", True))
+
+    body = (
+        "# Optional Multi-Developer & Team Mode Rules\n\n"
+        f"- **Development Mode:** `team` (boundary enforcement: `{enforcement}`, parallel across distinct owners: `{parallel_across}`, max active per developer: `{max_per_dev}`, integration gate: `{integration_gate}`, auto-branch with Git workflow: `{auto_branch}`)\n"
+        "- **Canonical Team Artifacts:** `docs/team/roster.yaml`, `docs/team/architecture-map.yaml`, `docs/team/contracts/<id>.md`, isolated `docs/team/features/<spec-id>.yaml`, and generated `docs/team/BOARD.md`\n\n"
+        "## Mandatory Multi-Developer Safeguards\n"
+        "1. **Architecture & Boundaries Before Coding:** Establish disjoint module ownership, file/directory globs, shared resources, and DB schema/migration boundaries in `docs/team/architecture-map.yaml` and validate with `atool team validate --json` + `atool approve architecture-map` before distributing tasks.\n"
+        "2. **Contract-First Dependencies:** Define cross-feature API/service/data/event/DB contracts in `docs/team/contracts/<id>.md`, resolve all open questions, and lock with `atool approve contract <id>` before dependent features start in parallel (`atool team deps <spec-id> --json`).\n"
+        "3. **Respect Ownership & Read-Only Shared Primitives:** Keep edits strictly within your spec's `owned_paths` (`docs/team/features/<spec-id>.yaml`). Never modify another developer's module/migrations or a `shared_resources` path unless you are its designated `shared-owner`/`lead` or implementing its `foundation_spec`.\n"
+        "4. **Run Boundary & Drift Checks:** Run `atool team check <spec-id> --json` during implementation (`--context dev`) and before verification/integration (`--context verify` / `--context integrate`), and re-check `atool check` if upstream contracts change.\n"
+        "5. **Explicit Integration Verification Gate:** Features with dependencies, contracts, or integration points transition to `PENDING INTEGRATION` after `/agentic-verify`. Complete `specs/<id>/integration.md` (contract compatibility + cross-feature tests), pass `atool verify`, and obtain explicit confirmation before running `atool team integrate <id>` (`INTEGRATION COMPLETED`).\n"
+        "6. **Stay Synced via Developer Views:** Use `atool team my-work`, `atool team board`, and `/agentic-team` to track assignments, available shared components, and blocking dependencies."
+    )
+    assets.rules["team-workflow"] = CanonicalAsset(
+        name="team-workflow",
+        description=f"Enforce Team Mode architectural boundaries ({enforcement}), contract-first dependencies, shared-resource governance, and integration gates.",
+        body=body,
+        metadata={"name": "team-workflow", "always_apply": True},
         source_layer="generated",
         source_path=".agentic/config.yaml",
     )

@@ -14,16 +14,20 @@ from agentic_tooling.frontmatter import (
     parse_frontmatter,
     render_frontmatter,
 )
-from agentic_tooling.git_utils import ensure_spec_branch, start_work_branch
+from agentic_tooling.git_utils import ensure_spec_branch, inspect_git_repo, start_work_branch
 from agentic_tooling.paths import ProjectPaths
 
 VALID_SPEC_STATUSES: tuple[str, ...] = (
     "PLANNED",
     "IN PROGRESS",
     "IMPLEMENTED",
+    "PENDING INTEGRATION",
+    "INTEGRATION COMPLETED",
     "BLOCKED",
     "SUPERSEDED",
 )
+
+COMPLETED_SPEC_STATUSES: frozenset[str] = frozenset({"IMPLEMENTED", "INTEGRATION COMPLETED"})
 
 VALID_SPEC_KINDS: tuple[str, ...] = ("spec", "feature", "fix")
 VALID_SPEC_ORIGINS: tuple[str, ...] = ("sdd", "baseline")
@@ -187,13 +191,13 @@ def compute_phase_status(specs: list[dict[str, Any]]) -> str:
     if not active:
         return "SUPERSEDED" if specs else "PLANNED"
     statuses = [str(s.get("status", "PLANNED")).upper() for s in active]
-    if all(st == "IMPLEMENTED" for st in statuses):
+    if all(st in COMPLETED_SPEC_STATUSES for st in statuses):
         return "IMPLEMENTED"
-    if any(st == "IN PROGRESS" for st in statuses):
+    if any(st in {"IN PROGRESS", "PENDING INTEGRATION"} for st in statuses):
         return "IN PROGRESS"
     if any(st == "BLOCKED" for st in statuses):
         return "BLOCKED"
-    if any(st == "IMPLEMENTED" for st in statuses):
+    if any(st in COMPLETED_SPEC_STATUSES for st in statuses):
         return "IN PROGRESS"
     return "PLANNED"
 
@@ -222,7 +226,10 @@ def get_next_eligible_spec(data: dict[str, Any]) -> dict[str, Any] | None:
             if str(spec.get("status", "PLANNED")).upper() != "PLANNED":
                 continue
             deps = spec.get("depends_on", []) or []
-            if all(str(index[d][1].get("status", "")).upper() == "IMPLEMENTED" for d in deps):
+            if all(
+                str(index[d][1].get("status", "")).upper() in COMPLETED_SPEC_STATUSES
+                for d in deps
+            ):
                 return {
                     "phase_id": phase["id"],
                     "phase_title": phase["title"],
@@ -422,7 +429,7 @@ def sync_roadmap_upstream_hashes(
         for phase in data.get("phases", []):
             for spec in phase.get("specs", []):
                 status = str(spec.get("status", "PLANNED")).upper()
-                if status in {"IMPLEMENTED", "SUPERSEDED"}:
+                if status in {"IMPLEMENTED", "INTEGRATION COMPLETED", "SUPERSEDED"}:
                     continue
                 sid = str(spec["id"])
                 spec_dir = paths.find_spec_dir(sid)
@@ -466,40 +473,112 @@ def start_spec(
 
     phase, spec = index[spec_id]
     current_status = str(spec.get("status", "PLANNED")).upper()
-    if current_status == "IMPLEMENTED":
-        raise RoadmapError(f"Spec '{spec_id}' is already IMPLEMENTED.")
+    if current_status in COMPLETED_SPEC_STATUSES:
+        raise RoadmapError(f"Spec '{spec_id}' is already {current_status}.")
+    if current_status == "PENDING INTEGRATION":
+        raise RoadmapError(
+            f"Spec '{spec_id}' is already verified and PENDING INTEGRATION. "
+            f"Run 'atool team integrate {spec_id}' instead."
+        )
     if current_status == "SUPERSEDED":
         raise RoadmapError(f"Spec '{spec_id}' is SUPERSEDED and cannot be started.")
 
     is_fix = _is_fix_spec(spec)
+    team_mode = str(config.get("workflow", {}).get("mode", "individual")).strip().lower() == "team"
+    team_cfg = config.get("workflow", {}).get("team", {})
     parallel_allowed = allow_parallel or bool(
         config.get("workflow", {}).get("roadmap", {}).get("allow_parallel_specs", False)
     )
-    if not is_fix and not parallel_allowed and not force:
-        in_progress = [
-            sid
-            for sid, (_, s) in index.items()
-            if sid != spec_id
-            and not _is_fix_spec(s)
-            and str(s.get("status", "")).upper() == "IN PROGRESS"
-        ]
-        if in_progress:
+
+    in_progress = [
+        sid
+        for sid, (_, s) in index.items()
+        if sid != spec_id
+        and not _is_fix_spec(s)
+        and str(s.get("status", "")).upper() == "IN PROGRESS"
+    ]
+
+    if not is_fix and not force:
+        if team_mode:
+            from agentic_tooling.team_boundaries import load_feature_assignments
+            from agentic_tooling.team_guards import find_active_boundary_conflicts
+
+            assignments = load_feature_assignments(paths)
+            target_assignment = assignments.get(spec_id)
+            allow_across = bool(team_cfg.get("allow_parallel_across_owners", True))
+            max_per_dev = int(team_cfg.get("max_active_per_developer", 1) or 1)
+
+            if allow_across and target_assignment is not None and target_assignment.owner:
+                same_owner_active = [
+                    sid
+                    for sid in in_progress
+                    if (a := assignments.get(sid)) is not None
+                    and a.owner == target_assignment.owner
+                ]
+                if not parallel_allowed and len(same_owner_active) >= max_per_dev:
+                    raise RoadmapError(
+                        f"Developer '{target_assignment.owner}' already has {len(same_owner_active)} "
+                        f"active spec(s) ({', '.join(same_owner_active)}), reaching "
+                        f"max_active_per_developer={max_per_dev}. Complete them first or pass --allow-parallel."
+                    )
+                conflicts = find_active_boundary_conflicts(paths, spec_id, in_progress)
+                if conflicts:
+                    raise RoadmapError(
+                        f"Cannot start '{spec_id}' in parallel due to active boundary overlap: "
+                        + "; ".join(conflicts)
+                        + ". Resolve the overlap or pass --force."
+                    )
+            elif not parallel_allowed and in_progress:
+                raise RoadmapError(
+                    f"Sequential mode active: spec(s) {', '.join(in_progress)} are already IN PROGRESS. "
+                    "Assign distinct owners via 'atool team assign' or pass --allow-parallel."
+                )
+        elif not parallel_allowed and in_progress:
             raise RoadmapError(
                 f"Sequential mode active: spec(s) {', '.join(in_progress)} are already IN PROGRESS. "
                 "Complete them first or pass --allow-parallel."
             )
 
     if not force:
-        unmet = [
-            dep
-            for dep in (spec.get("depends_on") or [])
-            if str(index[dep][1].get("status", "")).upper() != "IMPLEMENTED"
-        ]
-        if unmet:
-            raise RoadmapError(
-                f"Cannot start '{spec_id}'; unmet dependencies: {', '.join(unmet)}. "
-                "Complete them first or pass --force."
-            )
+        if team_mode:
+            from agentic_tooling.team_guards import analyze_feature_dependencies
+
+            dep_report = analyze_feature_dependencies(paths, config, spec_id, roadmap_data=data)
+            if not dep_report.can_start:
+                reasons: list[str] = []
+                for dep in dep_report.dependencies:
+                    if dep.mode == "blocked":
+                        reasons.append(dep.blocking_reason)
+                if dep_report.missing_contracts:
+                    reasons.append(
+                        f"missing consumed contract(s): {', '.join(dep_report.missing_contracts)}"
+                    )
+                if dep_report.unapproved_contracts:
+                    reasons.append(
+                        f"unapproved consumed contract(s): {', '.join(dep_report.unapproved_contracts)}"
+                    )
+                if dep_report.missing_foundation_specs:
+                    f_desc = ", ".join(
+                        f"{item['resource_id']}->{item['foundation_spec']} ({item['status']})"
+                        for item in dep_report.missing_foundation_specs
+                    )
+                    reasons.append(f"incomplete shared foundation spec(s): {f_desc}")
+                raise RoadmapError(
+                    f"Cannot start '{spec_id}' in Team Mode: "
+                    + "; ".join(reasons)
+                    + " (or pass --force)."
+                )
+        else:
+            unmet = [
+                dep
+                for dep in (spec.get("depends_on") or [])
+                if str(index[dep][1].get("status", "")).upper() != "IMPLEMENTED"
+            ]
+            if unmet:
+                raise RoadmapError(
+                    f"Cannot start '{spec_id}'; unmet dependencies: {', '.join(unmet)}. "
+                    "Complete them first or pass --force."
+                )
 
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     spec["status"] = "IN PROGRESS"
@@ -513,8 +592,8 @@ def start_spec(
 
     git_message: str | None = None
     git_cfg = config.get("workflow", {}).get("git", {})
+    kind = _spec_kind(spec)
     if bool(git_cfg.get("branch_per_spec", False)):
-        kind = _spec_kind(spec)
         if bool(git_cfg.get("enabled", False)):
             branch_res = start_work_branch(
                 root=paths.root,
@@ -532,6 +611,20 @@ def start_spec(
                 prefix = str(git_cfg.get("branch_prefix", "spec/"))
             git_res = ensure_spec_branch(paths.root, f"{prefix}{spec_id}-{slug}")
             git_message = git_res.message
+    elif (
+        team_mode
+        and bool(git_cfg.get("enabled", False))
+        and bool(team_cfg.get("auto_branch_per_feature", True))
+    ):
+        snap = inspect_git_repo(paths.root, git_cfg)
+        if snap.is_repo and snap.has_commits and not snap.is_dirty:
+            branch_res = start_work_branch(
+                root=paths.root,
+                work_type=kind,
+                name=f"{spec_id}-{slug}",
+                git_config=git_cfg,
+            )
+            git_message = branch_res.message
 
     save_roadmap(paths, data)
     return TransitionResult(
@@ -590,8 +683,13 @@ def supersede_spec(paths: ProjectPaths, spec_id: str, by_id: str) -> TransitionR
     )
 
 
-def complete_spec(paths: ProjectPaths, spec_id: str, force: bool = False) -> TransitionResult:
-    """Validate `verification.md` gate, mark spec `IMPLEMENTED`, roll up phase, and render ROADMAP.md."""
+def complete_spec(
+    paths: ProjectPaths,
+    spec_id: str,
+    force: bool = False,
+    config: dict[str, Any] | None = None,
+) -> TransitionResult:
+    """Validate `verification.md` gate, mark spec `IMPLEMENTED` (or `PENDING INTEGRATION` in Team Mode), and render ROADMAP.md."""
     data = load_roadmap(paths)
     validate_roadmap_data(data)
     index = _index_specs(data)
@@ -616,9 +714,32 @@ def complete_spec(paths: ProjectPaths, spec_id: str, force: bool = False) -> Tra
                 f"Cannot mark '{spec_id}' IMPLEMENTED: verification.md must record at least one verified '[x]' criterion."
             )
 
+    resolved_cfg = config
+    if resolved_cfg is None and paths.config_file.is_file():
+        from agentic_tooling.config import ConfigError, load_config
+
+        try:
+            resolved_cfg = load_config(paths.config_file)
+        except ConfigError:
+            resolved_cfg = None
+
+    team_mode = (
+        resolved_cfg is not None
+        and str(resolved_cfg.get("workflow", {}).get("mode", "individual")).strip().lower() == "team"
+    )
+    require_integration = bool(
+        resolved_cfg.get("workflow", {}).get("team", {}).get("require_integration_gate", True)
+        if resolved_cfg
+        else False
+    )
+
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    spec["status"] = "IMPLEMENTED"
-    spec["completed_at"] = now
+    if team_mode and require_integration and _spec_has_integration_points(paths, data, spec_id, spec):
+        spec["status"] = "PENDING INTEGRATION"
+        spec["implemented_at"] = now
+    else:
+        spec["status"] = "IMPLEMENTED"
+        spec["completed_at"] = now
     spec.pop("blocked_reason", None)
     save_roadmap(paths, data)
     return TransitionResult(
@@ -628,6 +749,34 @@ def complete_spec(paths: ProjectPaths, spec_id: str, force: bool = False) -> Tra
         phase_status=str(phase["status"]),
         spec_dir=spec_dir.relative_to(paths.root).as_posix() if spec_dir else None,
     )
+
+
+def _spec_has_integration_points(
+    paths: ProjectPaths,
+    data: dict[str, Any],
+    spec_id: str,
+    spec: dict[str, Any],
+) -> bool:
+    if spec.get("depends_on"):
+        return True
+    for phase in data.get("phases", []):
+        for other in phase.get("specs", []):
+            if str(other.get("status", "PLANNED")).upper() == "SUPERSEDED":
+                continue
+            if spec_id in (other.get("depends_on") or []):
+                return True
+    feat_file = paths.team_features_dir / f"{spec_id}.yaml"
+    if feat_file.is_file():
+        try:
+            raw = yaml.safe_load(feat_file.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            raw = None
+        if isinstance(raw, dict):
+            for key in ("consumes_contracts", "provides_contracts", "integration_points"):
+                vals = raw.get(key)
+                if isinstance(vals, list) and any(str(v).strip() for v in vals):
+                    return True
+    return False
 
 
 def render_roadmap_markdown(data: dict[str, Any]) -> str:
@@ -642,8 +791,12 @@ def render_roadmap_markdown(data: dict[str, Any]) -> str:
             counts[st] = counts.get(st, 0) + 1
 
     total_active = sum(v for k, v in counts.items() if k != "SUPERSEDED")
-    done = counts["IMPLEMENTED"]
+    done = counts["IMPLEMENTED"] + counts["INTEGRATION COMPLETED"]
     pct = int(round((done / total_active) * 100)) if total_active else 0
+
+    show_team_statuses = (
+        counts["PENDING INTEGRATION"] > 0 or counts["INTEGRATION COMPLETED"] > 0
+    )
 
     lines: list[str] = [
         "<!-- Generated from docs/roadmap/roadmap.yaml by 'atool roadmap render'. Do not hand-edit statuses. -->",
@@ -656,15 +809,22 @@ def render_roadmap_markdown(data: dict[str, Any]) -> str:
         "| Status | Count |",
         "|---|---:|",
         f"| IMPLEMENTED | {counts['IMPLEMENTED']} |",
-        f"| IN PROGRESS | {counts['IN PROGRESS']} |",
-        f"| PLANNED | {counts['PLANNED']} |",
-        f"| BLOCKED | {counts['BLOCKED']} |",
-        f"| SUPERSEDED | {counts['SUPERSEDED']} |",
-        "",
-        "## Overview",
-        "",
-        "```text",
     ]
+    if show_team_statuses:
+        lines.append(f"| INTEGRATION COMPLETED | {counts['INTEGRATION COMPLETED']} |")
+        lines.append(f"| PENDING INTEGRATION | {counts['PENDING INTEGRATION']} |")
+    lines.extend(
+        [
+            f"| IN PROGRESS | {counts['IN PROGRESS']} |",
+            f"| PLANNED | {counts['PLANNED']} |",
+            f"| BLOCKED | {counts['BLOCKED']} |",
+            f"| SUPERSEDED | {counts['SUPERSEDED']} |",
+            "",
+            "## Overview",
+            "",
+            "```text",
+        ]
+    )
 
     for phase in phases:
         p_status = compute_phase_status(phase.get("specs", []))
@@ -705,12 +865,16 @@ def render_roadmap_markdown(data: dict[str, Any]) -> str:
                 lines.append(f"- **Blocked reason:** {spec['blocked_reason']}")
             if spec.get("superseded_by"):
                 lines.append(f"- **Superseded by:** `{spec['superseded_by']}`")
+            if spec.get("implemented_at"):
+                lines.append(f"- **Implemented at:** `{spec['implemented_at']}`")
+            if spec.get("integrated_at"):
+                lines.append(f"- **Integrated at:** `{spec['integrated_at']}`")
             if spec.get("completed_at"):
                 lines.append(f"- **Completed at:** `{spec['completed_at']}`")
             criteria = spec.get("acceptance_criteria") or []
             if criteria:
                 lines.append("- **Acceptance Criteria:**")
-                box = "x" if st == "IMPLEMENTED" else " "
+                box = "x" if st in {"IMPLEMENTED", "PENDING INTEGRATION", "INTEGRATION COMPLETED"} else " "
                 for item in criteria:
                     lines.append(f"  - [{box}] {item}")
             lines.append("")

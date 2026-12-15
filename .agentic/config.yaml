@@ -9,6 +9,7 @@ agents:
   - antigravity
   - claude
 workflow:
+  mode: individual
   database:
     enabled: false
     paradigm: auto
@@ -18,6 +19,12 @@ workflow:
     framework: auto
   roadmap:
     allow_parallel_specs: false
+  team:
+    boundary_enforcement: warn
+    allow_parallel_across_owners: true
+    max_active_per_developer: 1
+    require_integration_gate: true
+    auto_branch_per_feature: true
   git:
     enabled: true
     strategy: gitflow
