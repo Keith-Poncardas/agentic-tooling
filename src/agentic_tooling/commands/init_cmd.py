@@ -13,6 +13,7 @@ from agentic_tooling.adapters import sync_all_adapters
 from agentic_tooling.commands._output import console, emit_json, fail, is_interactive_tty
 from agentic_tooling.config import (
     SUPPORTED_AGENTS,
+    SUPPORTED_WORKFLOW_MODES,
     ConfigError,
     default_config,
     detect_project_commands,
@@ -21,6 +22,7 @@ from agentic_tooling.config import (
 from agentic_tooling.git_utils import init_git_repo
 from agentic_tooling.manifest import install_core_assets, load_manifest, save_manifest
 from agentic_tooling.paths import ProjectPaths, get_bundled_assets_root
+from agentic_tooling.team import ensure_team_workspace
 
 
 def init_command(
@@ -72,6 +74,20 @@ def init_command(
             help="Opt in to the optional Git Workflow & Release Management rules (workflow.git.enabled: true).",
         ),
     ] = False,
+    mode: Annotated[
+        str | None,
+        typer.Option(
+            "--mode",
+            help="Development mode: 'individual' (default) or 'team'.",
+        ),
+    ] = None,
+    team: Annotated[
+        bool,
+        typer.Option(
+            "--team",
+            help="Shorthand for '--mode team' to enable multi-developer Team Mode.",
+        ),
+    ] = False,
     no_git: Annotated[
         bool,
         typer.Option("--no-git", help="Skip Git repository initialization."),
@@ -96,6 +112,15 @@ def init_command(
     """Initialize a new or existing project with the canonical `.agentic/` SDD environment."""
     if here and target_dir:
         fail("Pass either a target directory OR --here, not both.", as_json=as_json)
+
+    normalized_mode = mode.strip().lower() if mode is not None else None
+    if normalized_mode is not None and normalized_mode not in SUPPORTED_WORKFLOW_MODES:
+        fail(
+            f"Unsupported workflow mode '{mode}'. Supported: {', '.join(SUPPORTED_WORKFLOW_MODES)}",
+            as_json=as_json,
+        )
+    if team and normalized_mode == "individual":
+        fail("Pass either --mode individual OR --team, not both.", as_json=as_json)
 
     if here:
         root = Path.cwd().resolve()
@@ -123,11 +148,18 @@ def init_command(
     design_enabled = not no_design
     preferred_design_skill = (design_skill or "").strip()
     use_branch_per_spec = branch_per_spec
+    workflow_mode = "team" if team else (normalized_mode or "individual")
     detected_commands = detect_project_commands(root)
 
     if interactive:
         console.print(Panel.fit(f"[bold cyan]atool init[/bold cyan] — {root}"))
         project_name = Prompt.ask("Project name", default=project_name)
+        if normalized_mode is None and not team:
+            workflow_mode = Prompt.ask(
+                "Development mode",
+                choices=list(SUPPORTED_WORKFLOW_MODES),
+                default="individual",
+            )
         if selected_agents is None:
             raw_agents = Prompt.ask(
                 f"Enabled AI agents (comma-separated from: {', '.join(SUPPORTED_AGENTS)})",
@@ -163,6 +195,7 @@ def init_command(
             preferred_design_skill=preferred_design_skill if design_enabled else "",
             branch_per_spec=use_branch_per_spec,
             git_workflow_enabled=git_workflow,
+            workflow_mode=workflow_mode,
             commands=detected_commands,
         )
         config = save_config(paths.config_file, config)
@@ -171,6 +204,8 @@ def init_command(
 
     # Scaffold user-owned directories & starters (non-destructive on brownfield)
     scaffold_project_directories(paths)
+    if config["workflow"]["mode"] == "team":
+        ensure_team_workspace(paths, seed_from_git=False)
     core_hashes = install_core_assets(paths, overwrite=True)
 
     manifest = load_manifest(paths)
@@ -188,6 +223,7 @@ def init_command(
         "status": "ok",
         "root": root.as_posix(),
         "project_name": project_name,
+        "workflow_mode": config["workflow"]["mode"],
         "enabled_agents": config["agents"]["enabled"],
         "database_enabled": config["workflow"]["database"]["enabled"],
         "design_enabled": config["workflow"]["design"]["enabled"],
@@ -216,6 +252,7 @@ def init_command(
     console.print(
         Panel(
             f"[bold green]Initialized agentic environment[/bold green] in [cyan]{root}[/cyan]\n"
+            f"• Development mode: [bold]{config['workflow']['mode']}[/bold]\n"
             f"• Agents enabled: [bold]{', '.join(sync_report.adapters_synced)}[/bold]\n"
             f"• Core assets installed: [bold]{len(core_hashes)}[/bold]\n"
             f"• Design Phase: [bold]{design_summary}[/bold]\n"

@@ -17,6 +17,7 @@ from agentic_tooling.commands.migrate_cmd import migrate_command
 from agentic_tooling.commands.roadmap_cmd import roadmap_app
 from agentic_tooling.commands.skill_cmd import skill_app
 from agentic_tooling.commands.sync_cmd import sync_command, upgrade_command
+from agentic_tooling.commands.team_cmd import team_app
 from agentic_tooling.commands.verify_cmd import verify_command
 
 app = typer.Typer(
@@ -62,6 +63,7 @@ app.command("verify")(verify_command)
 app.add_typer(config_app, name="config")
 app.add_typer(git_app, name="git")
 app.add_typer(roadmap_app, name="roadmap")
+app.add_typer(team_app, name="team")
 app.add_typer(memory_app, name="memory")
 app.add_typer(skill_app, name="skill")
 

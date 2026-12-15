@@ -21,6 +21,8 @@ SUPPORTED_AGENTS: tuple[str, ...] = (
 SUPPORTED_PARADIGMS: tuple[str, ...] = ("auto", "relational", "document", "hybrid")
 SUPPORTED_GIT_STRATEGIES: tuple[str, ...] = ("gitflow", "github-flow")
 SUPPORTED_GIT_MERGE_MODES: tuple[str, ...] = ("local", "pr")
+SUPPORTED_WORKFLOW_MODES: tuple[str, ...] = ("individual", "team")
+SUPPORTED_BOUNDARY_ENFORCEMENTS: tuple[str, ...] = ("strict", "warn", "off")
 
 
 class ConfigError(ValueError):
@@ -38,6 +40,7 @@ def default_config(
     design_framework: str = "auto",
     branch_per_spec: bool = False,
     git_workflow_enabled: bool = False,
+    workflow_mode: str = "individual",
     commands: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Return a clean default `.agentic/config.yaml` dictionary."""
@@ -64,6 +67,7 @@ def default_config(
             "enabled": agents,
         },
         "workflow": {
+            "mode": workflow_mode.strip().lower() if workflow_mode else "individual",
             "database": {
                 "enabled": database_enabled,
                 "paradigm": database_paradigm,
@@ -75,6 +79,13 @@ def default_config(
             },
             "roadmap": {
                 "allow_parallel_specs": False,
+            },
+            "team": {
+                "boundary_enforcement": "warn",
+                "allow_parallel_across_owners": True,
+                "max_active_per_developer": 1,
+                "require_integration_gate": True,
+                "auto_branch_per_feature": True,
             },
             "git": {
                 "enabled": git_workflow_enabled,
@@ -129,6 +140,46 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
         if key not in normalized_agents:
             normalized_agents.append(key)
     merged["agents"]["enabled"] = normalized_agents
+
+    workflow_mode = str(merged["workflow"].get("mode", "individual") or "individual").strip().lower()
+    if workflow_mode not in SUPPORTED_WORKFLOW_MODES:
+        raise ConfigError(
+            f"Unsupported workflow mode '{workflow_mode}'. "
+            f"Supported: {', '.join(SUPPORTED_WORKFLOW_MODES)}"
+        )
+    merged["workflow"]["mode"] = workflow_mode
+
+    team_cfg = merged["workflow"].get("team")
+    if not isinstance(team_cfg, dict):
+        team_cfg = {}
+    enforcement = (
+        str(team_cfg.get("boundary_enforcement", "warn") or "warn").strip().lower()
+    )
+    if enforcement not in SUPPORTED_BOUNDARY_ENFORCEMENTS:
+        raise ConfigError(
+            f"Unsupported team boundary enforcement '{enforcement}'. "
+            f"Supported: {', '.join(SUPPORTED_BOUNDARY_ENFORCEMENTS)}"
+        )
+    raw_max_active = team_cfg.get("max_active_per_developer", 1)
+    if isinstance(raw_max_active, bool):
+        raise ConfigError("'workflow.team.max_active_per_developer' must be an integer >= 1.")
+    try:
+        max_active = int(raw_max_active)
+    except (TypeError, ValueError) as exc:
+        raise ConfigError(
+            "'workflow.team.max_active_per_developer' must be an integer >= 1."
+        ) from exc
+    if max_active < 1:
+        raise ConfigError("'workflow.team.max_active_per_developer' must be an integer >= 1.")
+    merged["workflow"]["team"] = {
+        "boundary_enforcement": enforcement,
+        "allow_parallel_across_owners": bool(
+            team_cfg.get("allow_parallel_across_owners", True)
+        ),
+        "max_active_per_developer": max_active,
+        "require_integration_gate": bool(team_cfg.get("require_integration_gate", True)),
+        "auto_branch_per_feature": bool(team_cfg.get("auto_branch_per_feature", True)),
+    }
 
     paradigm = str(merged["workflow"]["database"].get("paradigm", "auto")).strip().lower()
     if paradigm not in SUPPORTED_PARADIGMS:
@@ -384,6 +435,11 @@ def _coerce_value(raw_value: str, existing: Any) -> Any:
         if lowered in {"false", "0", "no", "off"}:
             return False
         raise ConfigError(f"Expected boolean value (true/false), got '{raw_value}'.")
+    if isinstance(existing, int):
+        try:
+            return int(text)
+        except ValueError as exc:
+            raise ConfigError(f"Expected integer value, got '{raw_value}'.") from exc
     if isinstance(existing, list):
         if not text:
             return []

@@ -80,6 +80,7 @@ flowchart TD
 - **Living Development Roadmap:** Machine-readable `docs/roadmap/roadmap.yaml` with DAG validation, sequential locking, automatic phase rollups, and auto-rendered `docs/roadmap/ROADMAP.md`.
 - **Pluggable UI/UX Design Skills & Custom Design Context:** Supports built-in `/agentic-design`, importing external/team design skills via `atool skill import <path> --set-design`, delegating to already-installed global agent skills (`--design-skill frontend-design`), and ingesting custom references dropped into `docs/design/references/`—or skipping cleanly with `--no-design` for UI-free apps.
 - **Optional Git Workflow & Release Management (`atool git` + `/agentic-git`):** 100% opt-in (`--git-workflow` or `workflow.git.enabled: true`) end-to-end Git guard rails (`local-only` vs `remote-connected`, dirty-tree & prod-branch protection), standardized branching (`feature/`, `fix/`, `refactor/`, `hotfix/`), Conventional Commits, SemVer manifest/changelog/tag releases, conflict-safe merges with hotfix back-merge, and opt-in deployment prep.
+- **Optional Development Modes & Team Roster (`workflow.mode: individual | team`, `atool team`):** 100% opt-in Team Mode (`--mode team` / `--team` or `atool team init`) alongside a zero-overhead Individual Mode default, with non-destructive mode switching, Git-tracked `docs/team/roster.yaml` (`lead`, `developer`, `shared-owner`, optional squad), and deterministic developer identity resolution (`--dev` → `ATOOL_DEVELOPER` → `git config user.email`).
 - **Git-Tracked Memory System:** Structured Markdown files under `.agentic/memory/` (`decisions.md`, `conventions.md`, `glossary.md`, `lessons-learned.md`) with `atool memory add|list`.
 
 ---
@@ -259,6 +260,32 @@ Use `/agentic-git` inside Antigravity, Claude Code, Cursor, Copilot, or Gemini C
 - **Zero-Data-Loss Conflict Handling:** Any merge conflict immediately triggers `git merge --abort`, restores your branch cleanly, and lists conflicting files for safe manual resolution.
 - **Zero Auto-Deploy:** `atool git release` and `atool git deploy-prep` stop at "tagged & deployment-ready" unless you explicitly pass `--deploy` (plus `--confirm-prod` for production) and have configured `commands.deploy_dev` / `commands.deploy_prod`.
 
+### 6. Optional Individual vs. Team Mode (`atool team`)
+
+Projects default to lightweight **Individual Mode** (`workflow.mode: individual`), creating zero `docs/team/` files so solo developers experience no extra overhead. When collaborating across multiple developers or squads, opt in to **Team Mode** during initialization, migration, or anytime later:
+
+```bash
+# Enable at initialization or brownfield migration
+atool init my-project --agent antigravity,claude --team
+atool migrate --mode team
+
+# Or enable on an already-initialized repository (non-destructive)
+atool team init                 # sets workflow.mode = team, scaffolds docs/team/roster.yaml (seeds lead from git config)
+atool team mode individual      # switch back to Individual Mode without deleting docs/team/
+
+# Manage the Git-tracked team roster (docs/team/roster.yaml)
+atool team member add dev-a --name "Alice" --role developer --email "alice@example.com" --team auth
+atool team member add dev-b --name "Bob" --role shared-owner --email "bob@example.com" --team platform
+atool team member list [--role developer] [--team auth]
+atool team member remove dev-b
+
+# Inspect mode, roster & resolved active developer (--dev -> ATOOL_DEVELOPER -> git config user.email)
+atool team status [--dev dev-a] [--json]
+atool team whoami [--dev dev-a] [--json]
+```
+
+*(Team settings under `workflow.team.*`—`boundary_enforcement`, `allow_parallel_across_owners`, `max_active_per_developer`, `require_integration_gate`, `auto_branch_per_feature`—migrate non-destructively via `atool upgrade` and can be adjusted with `atool config set`.)*
+
 ---
 
 ## Supported AI Coding Agents
@@ -276,8 +303,8 @@ Use `/agentic-git` inside Antigravity, Claude Code, Cursor, Copilot, or Gemini C
 
 ## Key `atool` CLI Commands
 
-- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--git-workflow] [--no-git]` — Scaffold & configure a project
-- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--git-workflow] [--json]` — Scan an existing repository, initialize `.agentic/` non-destructively using smart stack/DB/UI detection, and snapshot legacy docs into `docs/context/raw-requirements.md`
+- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--git-workflow] [--mode <individual|team>] [--team] [--no-git]` — Scaffold & configure a project
+- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--git-workflow] [--mode <individual|team>] [--team] [--json]` — Scan an existing repository, initialize `.agentic/` non-destructively using smart stack/DB/UI detection, and snapshot legacy docs into `docs/context/raw-requirements.md`
 - `atool sync [--upgrade] [--force]` — Recompile `.agentic/core/` + `.agentic/custom/` into enabled agent adapters (detects outdated core assets; `--upgrade` upgrades first)
 - `atool upgrade [--force]` — Safely upgrade `.agentic/core/`, non-destructively migrate missing config defaults, and re-sync all adapters
 - `atool status [--json]` — View artifact approvals, drift warnings, and roadmap progress
@@ -286,6 +313,7 @@ Use `/agentic-git` inside Antigravity, Claude Code, Cursor, Copilot, or Gemini C
 - `atool approve <project-context|database|design|roadmap|spec|fix|batch> [id] [--force]` — Explicitly approve an artifact (rejects if unchecked `Open Questions` remain unless `--force`)
 - `atool config show|get|set` — Inspect or update `.agentic/config.yaml`
 - `atool git status|preflight|init-branches|start|commit|version|merge|release|push|deploy-prep` — Optional Git guard rails, branching, Conventional Commits, SemVer releases, safe merges, and opt-in deployment prep
+- `atool team status|init|mode|whoami|member` — Optional Individual vs Team Mode switching, Git-tracked `docs/team/roster.yaml` management, and developer identity resolution
 - `atool roadmap validate|render|next|add|start|block|supersede|complete|sync-hashes` — Manage `roadmap.yaml`, Day-2 changes, and `ROADMAP.md`
 - `atool verify [spec-id] [--json]` — Execute configured `test`, `lint`, `typecheck`, `build` commands
 - `atool memory add|list` — Manage `.agentic/memory/` entries

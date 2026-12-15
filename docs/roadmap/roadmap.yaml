@@ -1,10 +1,10 @@
 metadata:
   artifact: roadmap
-  status: draft
-  version: 1
-  updated_at: '2026-12-04T13:39:10Z'
+  status: approved
+  version: 2
+  updated_at: '2026-12-15T12:24:45Z'
   upstream_hashes:
-    project_context: 8ce92ceabcd5064d8e430d7737e5c3c9d040d357a9e32017262b55de66869936
+    project_context: d7b2f05055cb5fda298a66b142da723c26e0b8ac136c32bb2e8be6fc81afb001
 phases:
 - id: PHASE-1
   title: Core SDD Scaffolding & Multi-Agent Adapters (v0.1.0 Baseline)
@@ -348,3 +348,120 @@ phases:
     status: IMPLEMENTED
     started_at: '2026-12-04T14:42:55Z'
     completed_at: '2026-12-04T14:58:19Z'
+- id: TEAM-MODE
+  title: Optional Multi-Developer & Team Development Mode
+  milestone: Opt-in Individual vs Team modes with architectural feature isolation,
+    contract/dependency governance, integration tracking, and multi-agent team workflows
+  status: IN PROGRESS
+  specs:
+  - id: FEAT-006
+    kind: feature
+    slug: development-modes-config-team-roster-opt-in-mode-switching
+    title: Development Modes Config, Team Roster & Opt-In Mode Switching
+    objective: Introduce workflow.mode (individual|team, default individual) and workflow.team.*
+      config with non-destructive upgrade migration, init/migrate mode selection,
+      Git-tracked docs/team/roster.yaml, developer identity resolution, and atool
+      team init/status/mode/member commands while keeping Individual Mode zero-overhead.
+    depends_on: []
+    status: IMPLEMENTED
+    acceptance_criteria:
+    - workflow.mode defaults to individual and migrates non-destructively via atool
+      upgrade
+    - atool init and atool migrate support --mode/--team flags and interactive mode
+      prompt defaulting to individual in -y
+    - docs/team/roster.yaml manages developers/squads (id, name, email, role) and
+      resolves active developer via --dev, ATOOL_DEVELOPER, or git config user.email
+    started_at: '2026-12-15T12:25:40Z'
+    completed_at: '2026-12-15T12:44:11Z'
+  - id: FEAT-007
+    kind: feature
+    slug: architectural-feature-boundaries-ownership-shared-contracts-registry
+    title: Architectural Feature Boundaries, Ownership & Shared Contracts Registry
+    objective: Define hybrid low-conflict docs/team/ schemas (architecture-map.yaml,
+      contracts/<id>.md, isolated features/<spec-id>.yaml) covering feature ownership,
+      file/directory globs, shared components/services/utilities, cross-feature API/data
+      contracts, and DB schema/migration ownership with deterministic validation via
+      atool team validate and atool team assign.
+    depends_on:
+    - FEAT-006
+    status: PLANNED
+    acceptance_criteria:
+    - Canonical docs/team/ schemas store architecture map, shared component/DB ownership,
+      versioned contracts with frontmatter, and isolated per-spec feature files
+    - atool team validate deterministically catches overlapping file/directory ownership,
+      conflicting DB table/migration owners, unowned shared primitives, and undefined
+      contract references
+    - atool team assign validates roster membership, ownership boundaries, and contract
+      readiness before assigning a spec
+  - id: FEAT-008
+    kind: feature
+    slug: cross-feature-dependency-analysis-contract-drift-locks-boundary-conflict-guards
+    title: Cross-Feature Dependency Analysis, Contract Drift Locks & Boundary Conflict
+      Guards
+    objective: Analyze cross-feature dependencies and shared contract prerequisites
+      before task start, integrate contract/architecture-map SHA-256 drift detection
+      into atool approve/check, enforce configurable boundary_enforcement (strict|warn|off)
+      against working-tree/diff changes and shared/DB governance rules, and allow
+      owner-isolated parallel IN PROGRESS specs in Team Mode.
+    depends_on:
+    - FEAT-006
+    - FEAT-007
+    status: PLANNED
+    acceptance_criteria:
+    - Dependent features in Team Mode unlock for contract-first parallel work once
+      required upstream shared contracts are approved while blocking undefined or
+      draft contracts
+    - atool approve and atool check track SHA-256 drift across architecture-map.yaml
+      and docs/team/contracts/*.md
+    - Boundary conflict guards enforce configurable strict/warn/off policy across
+      file globs, shared primitives, and DB migrations while permitting owner-isolated
+      parallel IN PROGRESS specs
+  - id: FEAT-009
+    kind: feature
+    slug: centralized-team-coordination-board-extended-integration-lifecycle-developer-views
+    title: Centralized Team Coordination Board, Extended Integration Lifecycle & Developer
+      Views
+    objective: Add first-class PENDING INTEGRATION and INTEGRATION COMPLETED Team
+      Mode statuses to roadmap.yaml, enforce the specs/<id>/integration.md verification
+      gate via atool team integrate, aggregate per-spec state into generated docs/team/BOARD.md
+      and ROADMAP.md, and expose atool team board, atool team my-work, and Team Mode
+      digests in atool brief --json.
+    depends_on:
+    - FEAT-006
+    - FEAT-007
+    - FEAT-008
+    status: PLANNED
+    acceptance_criteria:
+    - Team Mode tracks all 6 states (PLANNED, IN PROGRESS, IMPLEMENTED, PENDING INTEGRATION,
+      INTEGRATION COMPLETED, BLOCKED) while Individual Mode remains strictly 5-status
+      backward-compatible
+    - atool team integrate enforces specs/<id>/integration.md criteria, passing atool
+      verify, zero contract drift, and upstream IMPLEMENTED dependencies before marking
+      INTEGRATION COMPLETED
+    - atool team board, atool team my-work, generated docs/team/BOARD.md, and atool
+      brief --json clearly surface developer assignments, available shared components,
+      and blocking dependencies
+  - id: FEAT-010
+    kind: feature
+    slug: dynamic-team-adapter-rules-agentic-team-skill-sdd-skill-hooks-readme-operating-guide
+    title: Dynamic Team Adapter Rules, /agentic-team Skill, SDD Skill Hooks & README
+      Operating Guide
+    objective: Compile dynamic team-workflow rules across all 6 adapters only when
+      workflow.mode is team (auto-pruned in individual mode), ship unified /agentic-team
+      skill plus conditional Team Mode hooks across existing SDD skills, add a complete
+      Team Mode operating guide to README.md and docs/, and verify end-to-end Individual
+      and Team workflows.
+    depends_on:
+    - FEAT-006
+    - FEAT-007
+    - FEAT-008
+    - FEAT-009
+    status: PLANNED
+    acceptance_criteria:
+    - atool sync compiles dynamic team-workflow rules across all 6 adapters in team
+      mode and prunes them cleanly in individual mode
+    - Unified /agentic-team core skill and conditional SDD skill hooks compile cleanly
+      across all adapters including Antigravity workflows with Unix LF endings
+    - README.md includes a self-contained Team Mode Quick Start operating guide (setup,
+      Mermaid workflow, slash commands, CLI cheat sheet, and guard rails) backed by
+      full E2E tests
