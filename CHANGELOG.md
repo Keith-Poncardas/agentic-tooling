@@ -4,6 +4,15 @@ All notable changes to `agentic-tooling` (`atool`) are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [v0.4.0] - 2026-12-15
+
+### Features
+- **team:** add optional Individual vs Team Mode, roster CRUD, and developer identity resolution (`bc102d4`)
+
+### Other Changes
+- merge: integrate fix/readme-git-workflow-guide into develop (`5cbea25`)
+- **readme:** add optional Git workflow operating guide (FIX-001) (`7aa0be9`)
+
 ## [v0.3.0] - 2026-12-04
 
 ### Features
