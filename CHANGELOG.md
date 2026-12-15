@@ -4,6 +4,11 @@ All notable changes to `agentic-tooling` (`atool`) are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [v0.5.0] - 2026-12-15
+
+### Features
+- **docs:** add official bilingual (EN/FIL) documentation website and redesign README (`af7e86b`)
+
 ## [v0.4.0] - 2026-12-15
 
 ### Features
