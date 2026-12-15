@@ -111,6 +111,30 @@ class ProjectPaths:
         return self.docs_dir / "changes"
 
     @property
+    def team_dir(self) -> Path:
+        return self.docs_dir / "team"
+
+    @property
+    def team_roster_file(self) -> Path:
+        return self.team_dir / "roster.yaml"
+
+    @property
+    def team_architecture_map_file(self) -> Path:
+        return self.team_dir / "architecture-map.yaml"
+
+    @property
+    def team_contracts_dir(self) -> Path:
+        return self.team_dir / "contracts"
+
+    @property
+    def team_features_dir(self) -> Path:
+        return self.team_dir / "features"
+
+    @property
+    def team_board_file(self) -> Path:
+        return self.team_dir / "BOARD.md"
+
+    @property
     def specs_dir(self) -> Path:
         return self.root / "specs"
 

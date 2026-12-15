@@ -33,3 +33,10 @@
 - **Tags:** git, release, architecture
 
 Opt-in via workflow.git.enabled (default false). Two-branch gitflow default (main + develop) with configurable github-flow; feature/fix/refactor/hotfix prefixes preserving custom feat/ configs; zero-LLM CLI with /agentic-git AI commit authoring; two-tier validation (fast lint/typecheck on commit, strict full verify on merge/release with no prod bypass); auto-synced SemVer manifests + annotated v-prefixed tags + default CHANGELOG.md; local --no-ff merge + guarded push + optional gh PR mode; explicit --deploy opt-in guard for deploy_dev/deploy_prod.
+
+## ADR-007: Optional Multi-Developer & Team Development Mode Architecture (BATCH-002)
+
+- **Date:** 2026-12-15
+- **Tags:** team, architecture, boundaries, contracts
+
+Opt-in via workflow.mode: individual | team (default individual) + workflow.team.* settings. Hybrid low-conflict docs/team/ storage (architecture-map.yaml, roster.yaml, contracts/<id>.md, isolated features/<spec-id>.yaml) aggregated into BOARD.md and ROADMAP.md. Extended Team Mode statuses (PENDING INTEGRATION, INTEGRATION COMPLETED) with contract-first parallel starts across distinct owners, configurable boundary_enforcement (default warn exit 2 on dev/check, strict exit 1 on integration/verify), explicit specs/<id>/integration.md gate, unified /agentic-team skill + conditional SDD skill hooks, and dynamic team-workflow adapter rule compiled only in team mode.

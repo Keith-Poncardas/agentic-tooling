@@ -80,6 +80,7 @@ flowchart TD
 - **Living Development Roadmap:** Machine-readable `docs/roadmap/roadmap.yaml` with DAG validation, sequential locking, automatic phase rollups, and auto-rendered `docs/roadmap/ROADMAP.md`.
 - **Pluggable UI/UX Design Skills & Custom Design Context:** Supports built-in `/agentic-design`, importing external/team design skills via `atool skill import <path> --set-design`, delegating to already-installed global agent skills (`--design-skill frontend-design`), and ingesting custom references dropped into `docs/design/references/`—or skipping cleanly with `--no-design` for UI-free apps.
 - **Optional Git Workflow & Release Management (`atool git` + `/agentic-git`):** 100% opt-in (`--git-workflow` or `workflow.git.enabled: true`) end-to-end Git guard rails (`local-only` vs `remote-connected`, dirty-tree & prod-branch protection), standardized branching (`feature/`, `fix/`, `refactor/`, `hotfix/`), Conventional Commits, SemVer manifest/changelog/tag releases, conflict-safe merges with hotfix back-merge, and opt-in deployment prep.
+- **Optional Development Modes & Team Roster (`workflow.mode: individual | team`, `atool team`):** 100% opt-in Team Mode (`--mode team` / `--team` or `atool team init`) alongside a zero-overhead Individual Mode default, with non-destructive mode switching, Git-tracked `docs/team/roster.yaml` (`lead`, `developer`, `shared-owner`, optional squad), and deterministic developer identity resolution (`--dev` → `ATOOL_DEVELOPER` → `git config user.email`).
 - **Git-Tracked Memory System:** Structured Markdown files under `.agentic/memory/` (`decisions.md`, `conventions.md`, `glossary.md`, `lessons-learned.md`) with `atool memory add|list`.
 
 ---
@@ -189,6 +190,102 @@ atool sync --upgrade
 
 *(If you run plain `atool sync` on a project whose `.agentic/core/` is behind your installed `atool` version, it will automatically alert you with a tip to run `atool upgrade`.)*
 
+### 5. Optional Git Workflow & Release Management (`atool git` + `/agentic-git`)
+
+`agentic-tooling` includes an **optional, opt-in** Git workflow and release management module that standardizes branching, Conventional Commits, SemVer versioning, conflict-safe merges, and deployment prep—while enforcing repository guard rails for both **local-only** and **remote-connected** repos.
+
+#### A. Enable the Module (Opt-In)
+
+```bash
+# New project
+atool init my-project --agent antigravity,claude --git-workflow
+
+# Existing (brownfield) project
+atool migrate --git-workflow
+
+# Already-initialized project
+atool upgrade
+atool config set workflow.git.enabled true
+```
+
+Enabling `workflow.git.enabled: true` automatically compiles dynamic `git-workflow` rules across all enabled AI agents (and prunes them automatically if you disable it later).
+
+- **Default strategy (`gitflow`):** `main` (production) + `develop` (integration). `feature/*`, `fix/*`, and `refactor/*` branch off `develop`; `hotfix/*` branches off `main`.
+- **Simpler solo strategy (`github-flow`):** `atool config set workflow.git.strategy github-flow` (`main` + short-lived branches).
+- **Pull Request mode (protected remote branches):** `atool config set workflow.git.merge_mode pr` (pushes branch and invokes/emits `gh pr create`).
+
+#### B. End-to-End Git Lifecycle
+
+```mermaid
+flowchart LR
+    G0["0. atool git status / preflight"] --> G1["1. atool git start feature|fix|refactor|hotfix"]
+    G1 --> G2["2. /agentic-git commit (or atool git commit)"]
+    G2 --> G3["3. atool git merge (full verify + conflict abort)"]
+    G3 -->|"hotfix/* back-merges to develop"| G4["4. atool git version + release (--pre or --confirm-prod)"]
+    G4 --> G5["5. atool git deploy-prep (opt-in --deploy only)"]
+```
+
+#### C. Operating via AI Agent (`/agentic-git`)
+
+Use `/agentic-git` inside Antigravity, Claude Code, Cursor, Copilot, or Gemini CLI so the agent runs preflight checks, reads `git diff --staged`, writes clean Conventional Commit messages, and orchestrates `atool git` commands safely:
+
+```text
+/agentic-git start feature user-auth
+/agentic-git commit
+/agentic-git merge
+/agentic-git release
+/agentic-git push
+/agentic-git deploy-prep
+```
+
+#### D. Complete Terminal CLI Cheat Sheet (`atool git`)
+
+| Step | Command | What Happens |
+|---|---|---|
+| **Inspect & Guard Rails** | `atool git status` / `atool git preflight [--require-clean] [--require-remote]` | Detects `no-git`, `local-only`, or `remote-connected`, commit history, dirty tree, detached `HEAD`, prod branch, and `origin` remote. |
+| **Init `develop` Branch** | `atool git init-branches` | Creates `develop` off `main` in `gitflow` mode cleanly (no-op in `github-flow`). |
+| **Start Work Branch** | `atool git start <feature\|fix\|refactor\|hotfix> "<name>"` | Roots `feature/`, `fix/`, `refactor/` off `develop` (auto-bootstrapping `develop` from `main` if absent) and `hotfix/` off `main`. Blocks dirty trees. |
+| **Conventional Commit** | `atool git commit -a -m "feat(auth): add login"` *(or `--auto`)* | Validates Conventional Commit syntax (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, scopes, `!`), runs lightweight `lint`/`typecheck`, and blocks direct commits on `main`. |
+| **Merge Branch** | `atool git merge [--delete-branch] [--confirm-prod] [--push] [--pr]` | Auto-routes `feature/* → develop`, `develop → main`, and `hotfix/* → main` (+ auto back-merge to `develop`). Runs full `atool verify` and aborts cleanly on conflicts. |
+| **Check Next SemVer** | `atool git version [--bump auto\|major\|minor\|patch] [--pre alpha\|beta\|rc]` | Analyzes Conventional Commits since the last tag and previews the next SemVer version, tag, and detected version files. |
+| **Pre-Release (Dev)** | `atool git release --pre rc [--push]` | Bumps manifests + `CHANGELOG.md` and creates an annotated pre-release tag (`vX.Y.Z-rc.1`) on `develop`. |
+| **Production Release** | `atool git release --dry-run` → `atool git release --confirm-prod [--push]` | Merges `develop → main`, syncs detected version files (`pyproject.toml`, `package.json`, `Cargo.toml`, `VERSION`) + `CHANGELOG.md`, tags `vX.Y.Z` on `main`. |
+| **Guarded Push** | `atool git push [--remote origin] [--tags]` | Verifies the expected remote exists before pushing; fails fast with actionable setup instructions on local-only repos. |
+| **Deployment Prep** | `atool git deploy-prep --env <dev\|prod> [--deploy --confirm-prod]` | Verifies branch separation, SemVer tag on `HEAD` (for `prod`), and passing checks. **Never** deploys unless `--deploy` is passed and `commands.deploy_dev` / `commands.deploy_prod` is configured. |
+
+#### E. Built-In Guard Rails & Safety Guarantees
+
+- **Local-Only Safe:** Repositories without a remote (`origin`) support full local branching, committing, merging, and tagging. Remote push commands fail fast with `missing_remote` and exact setup hints instead of crashing halfway.
+- **Production Branch Protection:** Direct feature work and unguarded commits on `main` are blocked; production merges and releases require explicit `--confirm-prod` and full passing `atool verify` checks (`test`, `lint`, `typecheck`, `build`).
+- **Zero-Data-Loss Conflict Handling:** Any merge conflict immediately triggers `git merge --abort`, restores your branch cleanly, and lists conflicting files for safe manual resolution.
+- **Zero Auto-Deploy:** `atool git release` and `atool git deploy-prep` stop at "tagged & deployment-ready" unless you explicitly pass `--deploy` (plus `--confirm-prod` for production) and have configured `commands.deploy_dev` / `commands.deploy_prod`.
+
+### 6. Optional Individual vs. Team Mode (`atool team`)
+
+Projects default to lightweight **Individual Mode** (`workflow.mode: individual`), creating zero `docs/team/` files so solo developers experience no extra overhead. When collaborating across multiple developers or squads, opt in to **Team Mode** during initialization, migration, or anytime later:
+
+```bash
+# Enable at initialization or brownfield migration
+atool init my-project --agent antigravity,claude --team
+atool migrate --mode team
+
+# Or enable on an already-initialized repository (non-destructive)
+atool team init                 # sets workflow.mode = team, scaffolds docs/team/roster.yaml (seeds lead from git config)
+atool team mode individual      # switch back to Individual Mode without deleting docs/team/
+
+# Manage the Git-tracked team roster (docs/team/roster.yaml)
+atool team member add dev-a --name "Alice" --role developer --email "alice@example.com" --team auth
+atool team member add dev-b --name "Bob" --role shared-owner --email "bob@example.com" --team platform
+atool team member list [--role developer] [--team auth]
+atool team member remove dev-b
+
+# Inspect mode, roster & resolved active developer (--dev -> ATOOL_DEVELOPER -> git config user.email)
+atool team status [--dev dev-a] [--json]
+atool team whoami [--dev dev-a] [--json]
+```
+
+*(Team settings under `workflow.team.*`—`boundary_enforcement`, `allow_parallel_across_owners`, `max_active_per_developer`, `require_integration_gate`, `auto_branch_per_feature`—migrate non-destructively via `atool upgrade` and can be adjusted with `atool config set`.)*
+
 ---
 
 ## Supported AI Coding Agents
@@ -206,8 +303,8 @@ atool sync --upgrade
 
 ## Key `atool` CLI Commands
 
-- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--no-git]` — Scaffold & configure a project
-- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--json]` — Scan an existing repository, initialize `.agentic/` non-destructively using smart stack/DB/UI detection, and snapshot legacy docs into `docs/context/raw-requirements.md`
+- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--git-workflow] [--mode <individual|team>] [--team] [--no-git]` — Scaffold & configure a project
+- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--git-workflow] [--mode <individual|team>] [--team] [--json]` — Scan an existing repository, initialize `.agentic/` non-destructively using smart stack/DB/UI detection, and snapshot legacy docs into `docs/context/raw-requirements.md`
 - `atool sync [--upgrade] [--force]` — Recompile `.agentic/core/` + `.agentic/custom/` into enabled agent adapters (detects outdated core assets; `--upgrade` upgrades first)
 - `atool upgrade [--force]` — Safely upgrade `.agentic/core/`, non-destructively migrate missing config defaults, and re-sync all adapters
 - `atool status [--json]` — View artifact approvals, drift warnings, and roadmap progress
@@ -216,6 +313,7 @@ atool sync --upgrade
 - `atool approve <project-context|database|design|roadmap|spec|fix|batch> [id] [--force]` — Explicitly approve an artifact (rejects if unchecked `Open Questions` remain unless `--force`)
 - `atool config show|get|set` — Inspect or update `.agentic/config.yaml`
 - `atool git status|preflight|init-branches|start|commit|version|merge|release|push|deploy-prep` — Optional Git guard rails, branching, Conventional Commits, SemVer releases, safe merges, and opt-in deployment prep
+- `atool team status|init|mode|whoami|member` — Optional Individual vs Team Mode switching, Git-tracked `docs/team/roster.yaml` management, and developer identity resolution
 - `atool roadmap validate|render|next|add|start|block|supersede|complete|sync-hashes` — Manage `roadmap.yaml`, Day-2 changes, and `ROADMAP.md`
 - `atool verify [spec-id] [--json]` — Execute configured `test`, `lint`, `typecheck`, `build` commands
 - `atool memory add|list` — Manage `.agentic/memory/` entries

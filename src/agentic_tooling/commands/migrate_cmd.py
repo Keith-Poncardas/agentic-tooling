@@ -15,6 +15,7 @@ from agentic_tooling.commands._output import console, emit_json, fail, is_intera
 from agentic_tooling.commands.init_cmd import parse_agents, scaffold_project_directories
 from agentic_tooling.config import (
     SUPPORTED_AGENTS,
+    SUPPORTED_WORKFLOW_MODES,
     ConfigError,
     default_config,
     load_config,
@@ -29,6 +30,7 @@ from agentic_tooling.migrate import (
     snapshot_legacy_sources,
 )
 from agentic_tooling.paths import ProjectPaths
+from agentic_tooling.team import ensure_team_workspace
 
 
 def migrate_command(
@@ -97,6 +99,20 @@ def migrate_command(
             help="Opt in to the optional Git Workflow & Release Management rules (workflow.git.enabled: true).",
         ),
     ] = False,
+    mode: Annotated[
+        str | None,
+        typer.Option(
+            "--mode",
+            help="Development mode: 'individual' (default) or 'team'.",
+        ),
+    ] = None,
+    team: Annotated[
+        bool,
+        typer.Option(
+            "--team",
+            help="Shorthand for '--mode team' to enable multi-developer Team Mode.",
+        ),
+    ] = False,
     no_git: Annotated[
         bool,
         typer.Option("--no-git", help="Skip Git repository initialization if not already a Git repo."),
@@ -119,6 +135,15 @@ def migrate_command(
         fail("Pass either --no-db OR --db, not both.", as_json=as_json)
     if no_design and design:
         fail("Pass either --no-design OR --design, not both.", as_json=as_json)
+
+    normalized_mode = mode.strip().lower() if mode is not None else None
+    if normalized_mode is not None and normalized_mode not in SUPPORTED_WORKFLOW_MODES:
+        fail(
+            f"Unsupported workflow mode '{mode}'. Supported: {', '.join(SUPPORTED_WORKFLOW_MODES)}",
+            as_json=as_json,
+        )
+    if team and normalized_mode == "individual":
+        fail("Pass either --mode individual OR --team, not both.", as_json=as_json)
 
     root = Path.cwd().resolve()
     paths = ProjectPaths(root=root)
@@ -147,10 +172,17 @@ def migrate_command(
         db_enabled = False if no_db else (True if db else scan.database_recommended)
         design_enabled = False if no_design else (True if design else scan.design_recommended)
         preferred_design_skill = (design_skill or "").strip()
+        workflow_mode = "team" if team else (normalized_mode or "individual")
 
         if interactive:
             console.print(Panel.fit(f"[bold cyan]atool migrate[/bold cyan] — {root}"))
             project_name = Prompt.ask("Project name", default=project_name)
+            if normalized_mode is None and not team:
+                workflow_mode = Prompt.ask(
+                    "Development mode",
+                    choices=list(SUPPORTED_WORKFLOW_MODES),
+                    default="individual",
+                )
             if selected_agents is None:
                 default_agents = ",".join(scan.recommended_agents)
                 raw_agents = Prompt.ask(
@@ -187,6 +219,7 @@ def migrate_command(
                 preferred_design_skill=preferred_design_skill if design_enabled else "",
                 design_framework=scan.design_framework if design_enabled else "auto",
                 git_workflow_enabled=git_workflow,
+                workflow_mode=workflow_mode,
                 commands=scan.detected_commands,
             )
             config = save_config(paths.config_file, config)
@@ -194,6 +227,8 @@ def migrate_command(
             fail(str(exc), as_json=as_json)
 
         scaffold_project_directories(paths)
+        if config["workflow"]["mode"] == "team":
+            ensure_team_workspace(paths, seed_from_git=False)
         core_hashes = install_core_assets(paths, overwrite=True)
         manifest = load_manifest(paths)
         manifest["core_files"] = core_hashes
@@ -231,10 +266,12 @@ def migrate_command(
     payload = {
         "status": "ok",
         "mode": "migrate",
+        "workflow_mode": config["workflow"]["mode"],
         "initialized_now": initialized_now,
         "git": git_status,
         "config": {
             "project_name": config["project"]["name"],
+            "workflow_mode": config["workflow"]["mode"],
             "enabled_agents": config["agents"]["enabled"],
             "database_enabled": config["workflow"]["database"]["enabled"],
             "database_paradigm": config["workflow"]["database"]["paradigm"],

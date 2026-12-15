@@ -17,3 +17,10 @@
 ## Freshly Installed `atool` Not Found in Already-Open IDE Terminals (2026-12-01)
 - **Tags:** `installation`, `windows`
 - Running `uv tool update-shell` only updates future shells, not an already-open IDE terminal. `install.ps1` solves this by immediately prepending `%USERPROFILE%\.local\bin` to the current `$env:PATH` as well as persisting User `PATH` and PowerShell `$PROFILE`.
+
+## FIX-001: Include end-to-end operating guides in README.md for major modules
+
+- **Date:** 2026-12-04
+- **Tags:** bugfix, docs
+
+Root cause: Feature epics like GIT-WORKFLOW added deep documentation under docs/ while leaving only scattered one-liners in README.md. Fix pattern: Add a concise, self-contained Quick Start operating guide (setup, Mermaid flow, slash-command examples, CLI cheat sheet, and safety guard rails) directly in README.md and keep CLI flag bullets synchronized. Prevention: Whenever an epic introduces a new opt-in workflow or CLI group, require a README.md operating guide in the final spec's acceptance criteria.

@@ -1,8 +1,8 @@
 ---
 artifact: project-context
-status: draft
-version: 1
-updated_at: "2026-12-04T10:15:00Z"
+status: approved
+version: 3
+updated_at: '2026-12-15T12:24:44Z'
 ---
 
 # Project Context — `agentic-tooling` (`atool`)
@@ -33,7 +33,7 @@ Its purpose is to eliminate the repetitive work of wiring up agent rules, slash-
 ## 3. Target Users & Roles
 
 - **Solo Developers & Indie Builders:** Want repeatable SDD structure and plug-and-play installation (`install.ps1`, `install.sh`, `uvx`) across personal greenfield and existing projects.
-- **Engineering Teams Using Multiple AI IDEs/CLIs:** Need one canonical `.agentic/` source compiled consistently across Antigravity, Claude Code, Cursor, GitHub Copilot, and Gemini CLI without clobbering team-specific `CLAUDE.md` or `AGENTS.md` content.
+- **Engineering Teams Using Multiple AI IDEs/CLIs:** Need one canonical `.agentic/` source compiled consistently across Antigravity, Claude Code, Cursor, GitHub Copilot, and Gemini CLI without clobbering team-specific `CLAUDE.md` or `AGENTS.md` content, plus optional **Team Mode** for architectural feature isolation, contract-first parallelism, ownership boundaries, and centralized integration tracking across multiple developers or squads.
 - **AI Coding Agents (Secondary Consumers):** Consume deterministic `--json` outputs (`atool check`, `atool brief`, `atool migrate`, `atool verify`, `atool status`) and standardized YAML frontmatter to stay anchored to approved architecture and conventions.
 
 ## 4. Core Features & Business Rules
@@ -65,11 +65,15 @@ Its purpose is to eliminate the repetitive work of wiring up agent rules, slash-
    - 100% opt-in (`workflow.git.enabled: false` default; enable via `--git-workflow` or `atool config set workflow.git.enabled true`).
    - Deterministic guard rails (`atool git status`, `preflight`) distinguishing `local-only` vs `remote-connected` repos, blocking dirty-tree switches, unborn-repo mutations, and missing-remote pushes.
    - Standardized branching (`atool git start`, `init-branches` with `gitflow` default & `github-flow` option), Conventional Commits (`atool git commit` with lightweight `lint`/`typecheck` checks), SemVer releases (`atool git version`, `merge`, `release`, `push` with manifest + `CHANGELOG.md` sync, conflict-safe `git merge --abort`, hotfix back-merge, and optional PR mode), opt-in deployment prep (`atool git deploy-prep`, never auto-deploying), and dynamic `git-workflow` adapter rules.
-8. **Verification, Memory & Custom Skills (`atool verify`, `atool memory`, `atool skill`):**
+8. **Optional Multi-Developer & Team Development Mode (`workflow.mode: individual | team`, `atool team` + `/agentic-team`):**
+   - 100% opt-in (`workflow.mode: individual` default keeps solo workflows zero-overhead; enable via `--mode team` / `--team` on `init`/`migrate` or `atool team mode team`).
+   - Hybrid low-conflict canonical storage under `docs/team/` (`roster.yaml`, `architecture-map.yaml`, `contracts/<id>.md`, isolated `features/<spec-id>.yaml`) deterministically aggregated into `docs/team/BOARD.md` and `docs/roadmap/ROADMAP.md`.
+   - Architectural feature boundaries, shared component & DB schema/migration ownership governance, SHA-256 contract drift locks, configurable boundary enforcement (`strict | warn | off`), contract-first parallel spec execution across distinct developers, extended integration lifecycle (`PENDING INTEGRATION`, `INTEGRATION COMPLETED` gated on `specs/<id>/integration.md`), unified `/agentic-team` skill, and dynamic `team-workflow` adapter rule auto-pruned in Individual Mode.
+9. **Verification, Memory & Custom Skills (`atool verify`, `atool memory`, `atool skill`):**
    - `atool verify` executes configured `test`, `lint`, `typecheck`, and `build` commands with structured pass/fail output.
    - Git-tracked Markdown memory under `.agentic/memory/{decisions,conventions,glossary,lessons-learned}.md`.
    - Custom skill scaffolding (`atool skill new`), importing (`atool skill import`), and listing (`atool skill list`).
-9. **Plug-and-Play Distribution (`install.ps1`, `install.sh`, `uvx`):**
+10. **Plug-and-Play Distribution (`install.ps1`, `install.sh`, `uvx`):**
    - One-line Windows PowerShell installer (auto-configures current session `$env:PATH`, Windows User `PATH`, and PowerShell 5.1/7 `$PROFILE`) and POSIX `install.sh` installer.
 
 ### Non-Negotiable Business Rules
