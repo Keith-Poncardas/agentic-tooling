@@ -4,6 +4,15 @@ All notable changes to `agentic-tooling` (`atool`) are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [v0.6.0] - 2026-12-17
+
+### Features
+- **team:** add Team-Based Agentic Workflow, role governance, /agentic-assign-team, and collaborative roadmaps (`1b15eb9`)
+
+### Other Changes
+- merge: integrate develop into main (`23f5d86`)
+- merge: integrate main into develop (`5116af1`)
+
 ## [v0.5.0] - 2026-12-15
 
 ### Features
