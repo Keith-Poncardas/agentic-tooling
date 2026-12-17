@@ -75,15 +75,16 @@ def test_dynamic_team_workflow_rule_compiles_across_all_adapters_and_prunes_in_i
     ):
         text = shared_doc.read_text(encoding="utf-8")
         assert "team-workflow" in text
-        assert "Mandatory Multi-Developer Safeguards" in text
+        assert "Mandatory Team Governance & Safeguards" in text
+        assert "Feature Access != Feature Authorization" in text
 
     # Switch back to Individual Mode -> dynamic team-workflow rule files are pruned cleanly
     back = runner.invoke(app, ["team", "mode", "individual", "--json"])
     assert back.exit_code == EXIT_OK, back.output
     assert not agy_rule.exists()
     assert not cursor_rule.exists()
-    assert "Mandatory Multi-Developer Safeguards" not in (root / "AGENTS.md").read_text(encoding="utf-8")
-    assert "Mandatory Multi-Developer Safeguards" not in (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "Mandatory Team Governance & Safeguards" not in (root / "AGENTS.md").read_text(encoding="utf-8")
+    assert "Mandatory Team Governance & Safeguards" not in (root / "CLAUDE.md").read_text(encoding="utf-8")
 
 
 def test_full_three_developer_team_mode_lifecycle_e2e(
@@ -96,6 +97,8 @@ def test_full_three_developer_team_mode_lifecycle_e2e(
             "init",
             "collab-e2e",
             "--team",
+            "--team-preset",
+            "standard",
             "--agent",
             "antigravity,claude",
             "--no-git",
@@ -122,6 +125,21 @@ def test_full_three_developer_team_mode_lifecycle_e2e(
         == EXIT_OK
     )
 
+    # 1. Roster setup (3 developers; plat acts as Lead / shared-resource owner under fail-closed authz)
+    assert (
+        runner.invoke(
+            app,
+            ["team", "member", "add", "plat", "--name", "Priya", "--role", "lead", "--email", "priya@example.com", "--json"],
+        ).exit_code
+        == EXIT_OK
+    )
+    monkeypatch.setenv("ATOOL_DEVELOPER", "plat")
+    for args in (
+        ["team", "member", "add", "dev-a", "--name", "Alice", "--role", "developer", "--email", "alice@example.com", "--json"],
+        ["team", "member", "add", "dev-b", "--name", "Bob", "--role", "developer", "--email", "bob@example.com", "--json"],
+    ):
+        assert runner.invoke(app, args).exit_code == EXIT_OK
+
     # Approve project-context & seed roadmap with 3 features
     paths.project_context_file.write_text(
         "---\nartifact: project-context\nstatus: draft\nversion: 1\n---\n\n# Context\n\nCollab App.\n",
@@ -146,14 +164,6 @@ def test_full_three_developer_team_mode_lifecycle_e2e(
         == EXIT_OK
     )
     assert runner.invoke(app, ["approve", "roadmap", "--json"]).exit_code == EXIT_OK
-
-    # 1. Roster setup (3 developers)
-    for args in (
-        ["team", "member", "add", "plat", "--name", "Priya", "--role", "shared-owner", "--json"],
-        ["team", "member", "add", "dev-a", "--name", "Alice", "--role", "developer", "--json"],
-        ["team", "member", "add", "dev-b", "--name", "Bob", "--role", "developer", "--json"],
-    ):
-        assert runner.invoke(app, args).exit_code == EXIT_OK
 
     # 2. Architectural boundary map + cross-feature contract
     assert (

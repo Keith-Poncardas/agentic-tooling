@@ -24,11 +24,17 @@ workflow:
   roadmap:
     allow_parallel_specs: false
   team:
-    boundary_enforcement: warn        # strict | warn (default: exit 2 dev / exit 1 verify) | off
+    preset: lite                      # lite (default for new teams) | standard | strict
+    boundary_enforcement: off         # strict | warn | off (preset default: lite=off, standard=warn, strict=strict)
     allow_parallel_across_owners: true
     max_active_per_developer: 1
-    require_integration_gate: true    # Auto-routes verified connected specs to PENDING INTEGRATION
+    require_integration_gate: false   # true in standard/strict (routes connected specs to PENDING INTEGRATION)
     auto_branch_per_feature: true     # Coordinates with workflow.git.enabled when true
+    require_architecture_map: false   # true in standard/strict
+    require_lead: true                # Enforce >= 1 Lead Developer in docs/team/roster.yaml
+    require_email: true               # Require unique valid email per roster member
+    lead_only_completion: false       # true in strict (only Lead may stamp completion/integration)
+    allow_dev_bug_draft: false        # Opt-in: allow Developers to submit draft FIX-NNN entries (without --start)
   git:
     enabled: false               # Opt-in Git Workflow & Release Management module
     strategy: gitflow            # gitflow (main + develop) | github-flow (main only)
@@ -71,7 +77,7 @@ atool config set commands.test "uv run pytest"
 
 | Path | Owner | Upgraded by `atool upgrade`? | Purpose |
 |---|---|---|---|
-| `.agentic/core/` | Tool-managed | Yes (SHA-256 manifest tracked) | Universal rules, 6 agent roles, 14 skills, prompts, templates |
+| `.agentic/core/` | Tool-managed | Yes (SHA-256 manifest tracked) | Universal rules, 6 agent roles, 15 skills, prompts, templates |
 | `.agentic/manifest.json` | Tool-managed | Yes | Tracks core hashes & generated adapter paths |
 | `.agentic/custom/` | **User-owned** | Never overwritten | Project-specific skills, rules, agents, prompts (overrides `core`) |
 | `.agentic/config.yaml` | **User-owned** | Never overwritten | Project configuration & verification command bindings |

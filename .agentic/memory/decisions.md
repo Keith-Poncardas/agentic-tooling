@@ -47,3 +47,10 @@ Opt-in via workflow.mode: individual | team (default individual) + workflow.team
 - **Tags:** docs-site, frontend, i18n, vercel
 
 Standalone React + Vite + TypeScript + Tailwind CSS v4 (npm) documentation SPA isolated under website/ (excluded from Python wheel/sdist). Per-locale Markdown content under website/src/content/en/ and website/src/content/fil/ with typed nav/search registry, locale-prefixed routes (/en/*, /fil/*) + localStorage persistence, Light/Dark theme (default Light) with custom SVG logo mark, themed Mermaid/SVG diagrams + styled terminal blocks, v0.4.0 Changelog badge + GitHub link, production-ready vercel.json with zero auto-deploy, and dedicated npm typecheck/build/test/parity verification alongside Python pytest/ruff.
+
+## ADR-009: Team-Based Agentic Workflow, Role Governance & Collaborative Roadmap (BATCH-004)
+
+- **Date:** 2026-12-17
+- **Tags:** team, governance, rbac, roadmap, architecture
+
+Backward-compatible evolution of v0.4.0 Team Mode with progressive workflow.team.preset profiles (lite default / standard / strict) and optional docs/team/guidelines.md compiled into dynamic team-workflow adapter rules. Roster enforces required format-validated unique emails, responsibilities, and >= 1 Lead Developer via interactive /agentic-assign-team (Lead-gated after bootstrap). Deterministic zero-LLM role-based authorization (team_auth.py) separates codebase access from feature authorization: fail-closed on unresolved identity for Team Mode mutations, --dev restricted to read-only views, mutations resolved strictly from git config user.email or ATOOL_DEVELOPER, zero --force bypass for non-Lead developers, balanced permissions (Lead owns config/roster/roadmap/feature creation/assignments/approvals; Developers restricted strictly to assigned specs with optional allow_dev_bug_draft and lead_only_completion). Collaborative roadmap planning fields (owner, priority, coordination/parallelizable, conflict_risks) live on roadmap.yaml specs synced with isolated docs/team/features/<spec-id>.yaml and render Lead vs per-Developer views in ROADMAP.md plus role-filtered actionable queues in atool roadmap next, my-work, and brief.

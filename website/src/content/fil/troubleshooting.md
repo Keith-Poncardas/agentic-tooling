@@ -1,6 +1,6 @@
 ---
 title: Pag-aayos ng Problema (Troubleshooting)
-description: Step-by-step na solusyon para sa bawat karaniwang problema sa agentic-tooling (atool v0.4.0)—installation, Windows PowerShell quirks, PATH, config, AI agent adapters, drift at ambiguity gates, Team Mode boundaries, Git conflicts, at integration failures.
+description: Step-by-step na solusyon para sa bawat karaniwang problema sa agentic-tooling (atool v0.6.0)—installation, Windows PowerShell quirks, PATH, config, AI agent adapters, drift at ambiguity gates, Team Mode authorization at boundaries, Git conflicts, at integration failures.
 keywords: [troubleshooting, errors, windows, powershell, os error 4551, command not found, upstream_drift, exit code 2, team mode, git merge conflict, integration.md]
 ---
 
@@ -191,3 +191,18 @@ Bawat problema sa ibaba ay nakaayos sa apat na malinaw na bahagi para mabilis mo
   3. Ayusin ang anumang contract drift (`atool check --phase verify --spec <id>`) at tiyaking pasado ang `atool verify <id>`.
   4. Patakbuhin ulit ang `atool team integrate <id>`.
 - **Verification Steps:** Patakbuhin ang `atool team board` at kumpirmahing `Integration Completed` (`INTEGRATION COMPLETED`) ang feature at na-update ang `docs/team/BOARD.md`.
+
+## 12. Team Mode Authorization at Role Blocks (`exit 1`) {#team-authorization-errors}
+
+- **Mga Sintomas:**
+  - Nabibigo na may `exit 1` ang mutating commands (`atool roadmap add|start|complete`, `atool approve`, `atool team assign|preset|member`) dahil sa `identity_unresolved`, `missing_lead`, `spec_unassigned`, `spec_owned_by_other`, `lead_only_action`, `lead_only_completion`, o `force_requires_lead`.
+  - Nabibigo ang `atool roadmap validate` dahil wala sa `docs/team/roster.yaml` ang `owner` ng isang spec.
+- **Mga Posibleng Sanhi:**
+  1. Walang tugmang entry sa `docs/team/roster.yaml` ang `ATOOL_DEVELOPER` o `git config user.email` (read-only lang ang `--dev`).
+  2. Sinubukan ng Developer ang aksyong para lang sa Lead (paggawa ng feature, pag-approve, pagpalit ng preset/roster, o paggamit ng `--force`) o sinubukang galawin ang unassigned / ibang developer's spec.
+  3. Naka-enable ang `workflow.team.lead_only_completion: true` (`strict` preset) kaya Lead lang ang puwedeng mag-finalize ng completion/integration.
+- **Step-by-Step na Solusyon:**
+  1. I-set ang Git email (`git config user.email "you@company.dev"`) o `ATOOL_DEVELOPER`, tapos i-verify gamit ang `atool team whoami` at `atool team validate-roster`.
+  2. Tingnan ang sarili mong authorized work queue gamit ang `atool roadmap next` at `atool team my-work`.
+  3. Hilingin sa Lead Developer na i-assign ang spec (`atool team assign <SPEC-ID> --owner <your-id>`) o i-finalize ang completion kapag `lead_only_completion: true`.
+- **Verification Steps:** Patakbuhin ang `atool team authorize spec.implement --spec <SPEC-ID> --json` at tiyaking `allowed: true` (`exit 0`).

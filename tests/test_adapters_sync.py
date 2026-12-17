@@ -48,24 +48,31 @@ def test_all_six_adapters_compile_valid_native_files(tmp_path: Path, monkeypatch
     assert (root / ".agents" / "workflows" / "agentic-git.md").is_file()
     assert (root / ".agents" / "skills" / "agentic-team" / "SKILL.md").is_file()
     assert (root / ".agents" / "workflows" / "agentic-team.md").is_file()
+    assert (root / ".agents" / "skills" / "agentic-assign-team" / "SKILL.md").is_file()
+    assert (root / ".agents" / "workflows" / "agentic-assign-team.md").is_file()
     assert b"\r\n" not in (root / ".agents" / "skills" / "agentic-team" / "SKILL.md").read_bytes()
     assert b"\r\n" not in (root / ".agents" / "workflows" / "agentic-team.md").read_bytes()
+    assert b"\r\n" not in (root / ".agents" / "skills" / "agentic-assign-team" / "SKILL.md").read_bytes()
+    assert b"\r\n" not in (root / ".agents" / "workflows" / "agentic-assign-team.md").read_bytes()
     assert b"\r\n" not in agy_skill.read_bytes()
     assert b"\r\n" not in agy_workflow.read_bytes()
     assert (root / ".agents" / "rules" / "sdd-workflow.md").is_file()
     # Claude Code
     assert (root / "CLAUDE.md").is_file()
     assert (root / ".claude" / "skills" / "agentic-grill" / "SKILL.md").is_file()
+    assert (root / ".claude" / "skills" / "agentic-assign-team" / "SKILL.md").is_file()
     # Cursor
     assert (root / ".cursor" / "rules" / "sdd-workflow.mdc").is_file()
     assert (root / ".cursor" / "commands" / "agentic-roadmap.md").is_file()
+    assert (root / ".cursor" / "commands" / "agentic-assign-team.md").is_file()
     # GitHub Copilot
     assert (root / ".github" / "copilot-instructions.md").is_file()
     assert (root / ".github" / "prompts" / "agentic-verify.prompt.md").is_file()
+    assert (root / ".github" / "prompts" / "agentic-assign-team.prompt.md").is_file()
     # Gemini CLI — verify every generated TOML file parses cleanly with stdlib tomllib
     assert (root / "GEMINI.md").is_file()
     toml_files = list((root / ".gemini" / "commands").glob("*.toml"))
-    assert len(toml_files) == 14
+    assert len(toml_files) == 15
     for tf in toml_files:
         parsed = tomllib.loads(tf.read_text(encoding="utf-8"))
         assert parsed["description"]

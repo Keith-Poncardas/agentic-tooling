@@ -135,6 +135,10 @@ class ProjectPaths:
         return self.team_dir / "BOARD.md"
 
     @property
+    def team_guidelines_file(self) -> Path:
+        return self.team_dir / "guidelines.md"
+
+    @property
     def specs_dir(self) -> Path:
         return self.root / "specs"
 

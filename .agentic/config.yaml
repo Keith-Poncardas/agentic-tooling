@@ -20,11 +20,17 @@ workflow:
   roadmap:
     allow_parallel_specs: false
   team:
+    preset: standard
     boundary_enforcement: warn
     allow_parallel_across_owners: true
     max_active_per_developer: 1
     require_integration_gate: true
     auto_branch_per_feature: true
+    require_architecture_map: true
+    require_lead: true
+    require_email: true
+    lead_only_completion: false
+    allow_dev_bug_draft: false
   git:
     enabled: true
     strategy: gitflow

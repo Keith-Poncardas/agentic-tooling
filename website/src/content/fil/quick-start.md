@@ -38,7 +38,7 @@ Development mode (individual / team) [individual]: individual
 Enable Optional Git Workflow? [y/N]: n
 
 Initialized agentic-tooling workspace at campus-notes-app
-Synced 14 skills across: antigravity, claude, generic (AGENTS.md)
+Synced 15 skills across: antigravity, claude, generic (AGENTS.md)
 ```
 
 Ngayon, buksan ang bagong `campus-notes-app` folder sa iyong AI coding editor (Antigravity, Claude Code, Cursor, VS Code + Copilot, atbp.) at pumasok dito sa iyong terminal:
@@ -201,4 +201,4 @@ Kapag tumatakbo na ang proyekto mo, hindi mo na kailangang ulitin mula Phase 2:
 
 - Alamin ang bawat folder, module, at guard rail sa [Mga Konsepto at Architecture](doc:core-concepts).
 - I-customize ang `.agentic/config.yaml` sa [Configuration](doc:configuration).
-- May kasamang ibang developer sa proyekto? Basahin ang [Gabay sa Team Mode (v0.4.0)](doc:team-development).
+- May kasamang ibang developer sa proyekto? Basahin ang [Gabay sa Team Mode (v0.6.0)](doc:team-development).

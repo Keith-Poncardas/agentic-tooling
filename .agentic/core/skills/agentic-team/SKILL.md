@@ -1,7 +1,7 @@
 ---
 name: agentic-team
 description: Optional Team Mode — Partition architectural boundaries, manage roster and cross-feature contracts, assign specs conflict-free, guard boundaries, and verify integration via atool team.
-argument_hint: "[setup|architect|contract|assign|deps|check|board|my-work|integrate] [details]"
+argument_hint: "[setup|preset|authorize|architect|contract|assign|deps|check|board|my-work|integrate] [details]"
 phase: 8
 ---
 
@@ -17,15 +17,19 @@ atool team status --json
 atool brief --json
 ```
 - If `workflow_mode == "individual"`, ask whether the developer wants to opt in via `atool team init` (or `atool team mode team`). Never enable Team Mode silently.
-- Inspect active developer identity via `atool team whoami --json` (`--dev <id>` → `ATOOL_DEVELOPER` → `git config user.email`).
+- Inspect active developer identity via `atool team whoami --json` (`--dev <id>` → `ATOOL_DEVELOPER` → `git config user.email`) and verify role/feature authorization via `atool team authorize <action> [--spec <id>] --json`.
+- **Fail-Closed Authority & Feature Access ≠ Feature Authorization:** On all Team Mode mutations (`preset`, `mode`, `member add|update|remove`, `contract new`, `assign`, `unassign`, `roadmap add|start|block|supersede|complete`, `approve`, `integrate`), identity resolves strictly from `ATOOL_DEVELOPER` or `git config user.email` (`--dev` is read-only only). Non-Lead developers cannot bypass gates with `--force` and are strictly scoped to their explicitly assigned specs.
 
 ## 2. Architecture-First Team Operations
 
-### A. Roster & Mode Management
+### A. Roster, Presets & Authorization Diagnostics
 ```bash
-atool team init --json
-atool team member add <id> --name "<Name>" --role <lead|developer|shared-owner> --email "<email>" --team "<squad>" --json
+atool team init [--preset lite|standard|strict] --json
+atool team preset <lite|standard|strict> --json
+atool team member add [id] --name "<Name>" --role <lead|developer|shared-owner> --email "<email>" [--responsibilities "<scope>"] --json
 atool team member list --json
+atool team validate-roster --json
+atool team authorize <action> [--spec <spec-id>] [--dev <id>] --json
 ```
 
 ### B. Architectural Partitioning (`docs/team/architecture-map.yaml`)

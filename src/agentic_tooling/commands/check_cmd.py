@@ -14,6 +14,7 @@ from agentic_tooling.config import ConfigError, load_config
 from agentic_tooling.frontmatter import ArtifactError, approve_artifact, check_project_state
 from agentic_tooling.paths import ProjectNotInitializedError, get_project_paths
 from agentic_tooling.roadmap import RoadmapError, compute_phase_status, load_roadmap
+from agentic_tooling.team import TeamError
 
 
 def check_command(
@@ -94,7 +95,7 @@ def approve_command(
         paths = get_project_paths()
         config = load_config(paths.config_file)
         result = approve_artifact(paths, config, artifact=artifact, spec_id=spec_id, force=force)
-    except (ProjectNotInitializedError, ConfigError, ArtifactError) as exc:
+    except (ProjectNotInitializedError, ConfigError, ArtifactError, TeamError) as exc:
         fail(str(exc), as_json=as_json)
 
     if as_json:

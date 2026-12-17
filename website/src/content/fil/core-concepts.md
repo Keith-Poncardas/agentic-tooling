@@ -32,7 +32,7 @@ Kapag pinatakbo mo ang `atool init` (o `atool migrate`) sa loob ng proyekto, hin
 
 | Folder / File | Sino ang May-ari? | Ginagalaw Ba ng `atool upgrade`? | Gamit Nito |
 |---|---|---|---|
-| `.agentic/core/` | Tool-managed | Oo (mga hindi binagong file lang) | Bundled rules (`01-sdd-workflow.md`, `02-artifact-hygiene.md`), 6 agent roles, 14 core skills, 2 prompts, at 16 Markdown/YAML templates. |
+| `.agentic/core/` | Tool-managed | Oo (mga hindi binagong file lang) | Bundled rules (`01-sdd-workflow.md`, `02-artifact-hygiene.md`), 6 agent roles, 15 core skills, 2 prompts, at 16 Markdown/YAML templates. |
 | `.agentic/manifest.json` | Tool-managed | Oo | Nagtatago ng SHA-256 hashes ng `.agentic/core/` files at ng listahan ng compiled adapter files upang malinis na mabura ang disabled agents. |
 | `.agentic/custom/` | **Ikaw (User)** | **Hindi kailanman ino-overwrite** | Mga sarili mong custom skills, rules, agents, o prompts. Mas matimbang kaysa `.agentic/core/` kapag magkapareho ng pangalan. |
 | `.agentic/config.yaml` | **Ikaw (User)** | Ligtas na pagdaragdag lang ng bagong default keys | Pangalan ng proyekto, enabled agents, `workflow.mode`, opsyonal na DB/Design/Git/Team settings, at `commands.*`. |
@@ -42,7 +42,7 @@ Kapag pinatakbo mo ang `atool init` (o `atool migrate`) sa loob ng proyekto, hin
 | `docs/database/` at `docs/design/` | **Ikaw (User)** | **Hindi kailanman ino-overwrite** | Opsyonal na Phase 4a (`erd.md`, `architecture.md`) at Phase 4b (`design-system.md`, `tokens.json`, `references/`). |
 | `docs/roadmap/` | **Ikaw (User)** | **Hindi kailanman ino-overwrite** | `roadmap.yaml` (single source of truth) at auto-rendered `ROADMAP.md`. |
 | `docs/changes/` | **Ikaw (User)** | **Hindi kailanman ino-overwrite** | Day-2 multi-feature/epic intake briefs (`BATCH-NNN-*.md`). |
-| `docs/team/` *(Team Mode lang)* | **Ikaw (User)** | **Hindi kailanman ino-overwrite** | Ginagawa **lamang** kapag `workflow.mode: team`: `roster.yaml`, `architecture-map.yaml`, `contracts/<id>.md`, hiwa-hiwalay na `features/<spec-id>.yaml`, at generated `BOARD.md`. |
+| `docs/team/` *(Team Mode lang)* | **Ikaw (User)** | **Hindi kailanman ino-overwrite** | Ginagawa **lamang** kapag `workflow.mode: team`: `roster.yaml`, `guidelines.md`, opsyonal na `architecture-map.yaml`, `contracts/<id>.md`, hiwa-hiwalay na `features/<spec-id>.yaml`, at generated `BOARD.md`. |
 | `specs/` | **Ikaw (User)** | **Hindi kailanman ino-overwrite** | Per-spec folders (`specs/<ID>-<slug>/{spec,plan,tasks,verification,integration}.md` at `specs/FIX-NNN-<slug>/{fix,verification}.md`). |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md` | Shared | Managed block lamang | Pinapalitan lamang ng `atool sync` ang nasa loob ng `<!-- ATOOL:BEGIN --> ... <!-- ATOOL:END -->`; nananatiling buo ang iyong sariling sulat sa labas nito. |
 | `.agents/`, `.claude/skills/`, `.cursor/`, `.github/prompts/`, `.gemini/commands/` | Compiled | Recompiled ng `atool sync` | Native agent files na galing sa `.agentic/core/` + `.agentic/custom/` na may Unix LF (`\n`) line endings. |
@@ -92,15 +92,15 @@ Para sa mga developer na gustong makita ang aktwal na Python codebase sa likod n
 | `config.py` | `.agentic/config.yaml` defaults, validation, dotted `get`/`set` type coercion, ligtas na upgrade migration, at auto-detection ng Python/Node/Go/Rust commands. |
 | `manifest.py` | SHA-256 tracking ng `.agentic/core/` assets at ligtas na `atool upgrade` (nagsusulat ng `.new` file sa halip na sirain ang local edits). |
 | `frontmatter.py` | YAML frontmatter read/write, SHA-256 payload hashing, Hard Ambiguity Gate, phase gate checks (`atool check`), at approval stamping (`atool approve`). |
-| `roadmap.py` | `roadmap.yaml` schema at DAG cycle validation, phase status rollups, sequential lock (may `FIX-*` hotfix bypass at Team Mode owner-isolated parallelism), `origin: baseline` support, at `ROADMAP.md` rendering. |
+| `roadmap.py` | `roadmap.yaml` schema at DAG cycle validation, collaborative Team Mode fields (`owner`, `priority`, `coordination`, `parallelizable`, `conflict_risks`), phase status rollups, sequential lock (may `FIX-*` hotfix bypass at Team Mode owner-isolated parallelism), role-filtered `get_team_next_work()`, `origin: baseline` support, at Team vs. Individual `ROADMAP.md` rendering. |
 | `brief.py` | Zero-LLM `atool brief --json` context digest na nagbubuod ng canonical docs, roadmap counts, next IDs, active batches, memory entries, at Team Mode summary. |
 | `migrate.py` | Zero-LLM brownfield scanner (nagde-detect ng languages, manifests, DB/ORM signals, UI frameworks, legacy docs, at legacy AI configs) at idempotent SHA-256 snapshotting sa `raw-requirements.md`. |
 | `memory.py` | Structured Markdown CRUD para sa `.agentic/memory/{decisions,conventions,glossary,lessons-learned}.md`. |
 | `git_utils.py` at `git_release.py` | Opsyonal na Git Workflow (`atool git`): preflight guard rails, local-only vs remote detection, `gitflow`/`github-flow` branching, Conventional Commit validation, SemVer bumps, manifest at `CHANGELOG.md` sync, ligtas na merges, hotfix back-merges, at opt-in deployment prep. |
-| `team.py`, `team_boundaries.py`, `team_guards.py`, `team_board.py` | Opsyonal na v0.4.0 Team Mode (`atool team`): `individual`/`team` mode switching, roster CRUD, identity resolution, `docs/team/` schemas, disjoint path/DB/shared-resource overlap validation, contract-first dependency unlocking, SHA-256 contract drift locks, boundary checks (`strict`/`warn`/`off`), `BOARD.md` generation, `my-work` view, at `integration.md` gate. |
+| `team.py`, `team_auth.py`, `team_boundaries.py`, `team_guards.py`, `team_board.py` | Opsyonal na v0.6.0 Team Mode (`atool team`): progressive presets (`lite`/`standard`/`strict`), `guidelines.md`, roster CRUD at conflict validation, deterministic role-based feature authorization (`team_auth.py` na may fail-closed mutations at Lead authority), `docs/team/` boundary schemas, contract-first dependency unlocking, SHA-256 contract drift locks, boundary checks (`strict`/`warn`/`off`), `BOARD.md` generation, role-aware `my-work`, at `integration.md` gate. |
 | `adapters/` | Multi-agent compilers (`generic`, `antigravity`, `claude`, `cursor`, `copilot`, `gemini`) + dynamic rule injection (`design-preferences`, `git-workflow`, `team-workflow`) at orphan file pruning. |
 | `commands/` | 12 Typer command modules (`init`, `migrate`, `sync`, `check`, `brief`, `config`, `roadmap`, `verify`, `memory`, `skill`, `git`, `team`) + shared Rich/JSON helper `_output.py`. |
-| `assets/` | Bundled `core/` assets (2 rules, 6 agent roles, 14 skills, 2 prompts, 16 templates) at `starters/` (initial memory, architecture, design references README, MCP template). |
+| `assets/` | Bundled `core/` assets (2 rules, 6 agent roles, 15 skills, 2 prompts, 16 templates) at `starters/` (initial memory, architecture, design references README, MCP template). |
 
 ## Mga Susunod na Babasahin {#next-steps}
 

@@ -24,7 +24,7 @@ This repository uses **agentic-tooling (`atool`)** for 6-phase Spec-Driven Devel
 | `/agentic-grill` | Universal Rigorous Grill — Interrogate and clear all Open Questions & Ambiguities in project-context.md, FEAT-NNN, FIX-NNN, or BATCH-NNN until approved. | `core` |
 | `/agentic-db` | Phase 4 — Design a paradigm-adaptive database architecture and Mermaid ERD from approved project-context.md (or mark not-applicable). | `core` |
 | `/agentic-design` | Phase 4b — Establish UI/UX design system (docs/design/design-system.md + optional tokens.json), ingesting custom references and any preferred design skill. | `core` |
-| `/agentic-roadmap` | Phase 5 — Analyze project context and database design to generate a dependency-ordered roadmap (roadmap.yaml + ROADMAP.md). | `core` |
+| `/agentic-roadmap` | Phase 5 — Analyze project context and database design to generate a dependency-ordered roadmap (roadmap.yaml + ROADMAP.md), including collaborative team ownership and conflict minimization in Team Mode. | `core` |
 | `/agentic-implement` | Phase 6c / Day-2 Execute — Implement an approved spec (tasks.md or Fast-Track spec.md) or approved bug fix (fix.md) with tests. | `core` |
 | `/agentic-plan` | Phase 6b — Create the technical implementation plan (plan.md) and ordered task checklist (tasks.md) for an approved specification. | `core` |
 | `/agentic-spec` | Phase 6a — Start the next roadmap specification and draft a complete, unambiguous specs/<id>-<slug>/spec.md. | `core` |
@@ -32,6 +32,7 @@ This repository uses **agentic-tooling (`atool`)** for 6-phase Spec-Driven Devel
 | `/agentic-feature` | Day-2 Feature Intake — Sanitize vague feature idea(s) into a context-anchored draft spec or BATCH-NNN brief (zero coding; hands off to /agentic-grill). | `core` |
 | `/agentic-fix` | Day-2 Bug Fix Intake — Diagnose root cause and sanitize vague bug report(s) into a draft fix.md or BATCH-NNN brief (zero coding; hands off to /agentic-grill). | `core` |
 | `/agentic-git` | Optional Git Workflow — Manage guarded branching, AI-authored Conventional Commits, SemVer releases, conflict-safe merges, and deployment prep via atool git. | `core` |
+| `/agentic-assign-team` | Interactive Team Assignment — Parse team members, emails, roles, and responsibilities, clarify ambiguities interactively, validate conflicts, and update docs/team/roster.yaml after confirmation. | `core` |
 | `/agentic-team` | Optional Team Mode — Partition architectural boundaries, manage roster and cross-feature contracts, assign specs conflict-free, guard boundaries, and verify integration via atool team. | `core` |
 
 ## Deterministic CLI Helpers (`atool`)

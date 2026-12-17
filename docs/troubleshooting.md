@@ -55,3 +55,28 @@ All `atool` commands work identically without Git.
 
 - All `atool` helpers run in pure Python—no Bash or PowerShell scripts are required.
 - Frontmatter and manifest hashing normalize `CRLF` → `LF`, so teams collaborating across Windows and Linux/macOS get identical SHA-256 hashes.
+
+---
+
+## Team Mode Authorization & Identity Errors (`exit 1`)
+
+### Active Developer Identity Unresolved (`identity_unresolved`)
+**Cause:** In Team Mode (`workflow.mode: team`), all mutating commands fail closed when `ATOOL_DEVELOPER` and `git config user.email` do not match a registered member in `docs/team/roster.yaml`. (`--dev <id>` is restricted to read-only views.)
+
+**Fix:** Configure your Git email to match your roster entry or set `ATOOL_DEVELOPER`:
+```bash
+git config user.email "you@company.dev"
+# or in the current shell:
+# PowerShell: $env:ATOOL_DEVELOPER = "your-id"
+# Bash/Zsh:   export ATOOL_DEVELOPER="your-id"
+atool team whoami
+```
+
+### Unauthorized Action (`spec_unassigned`, `spec_owned_by_other`, `lead_only_action`, `force_requires_lead`)
+**Cause:** Having repository access does not grant permission to create features, claim unassigned tasks, modify another developer's assigned spec, approve project artifacts, or bypass gates with `--force`.
+
+**Fix:**
+- Inspect your authorized actionable queue with `atool roadmap next` or `atool team my-work`.
+- Ask a Lead Developer to assign or reassign the feature via `atool team assign <SPEC-ID> --owner <your-id>`.
+- If `workflow.team.lead_only_completion: true` (e.g., `strict` preset), complete `verification.md` and ask a Lead Developer to run `atool roadmap complete <SPEC-ID>`.
+- Run `atool team validate-roster` if `missing_lead` is reported (register at least one Lead Developer via `/agentic-assign-team`).

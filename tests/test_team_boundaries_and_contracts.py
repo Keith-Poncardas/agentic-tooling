@@ -25,18 +25,23 @@ def _bootstrap_team_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, nam
     monkeypatch.chdir(tmp_path)
     res = runner.invoke(
         app,
-        ["init", name, "--team", "--agent", "antigravity", "--no-git", "--no-db", "--no-design", "-y", "--json"],
+        ["init", name, "--team", "--team-preset", "standard", "--agent", "antigravity", "--no-git", "--no-db", "--no-design", "-y", "--json"],
     )
     assert res.exit_code == EXIT_OK, res.output
     root = tmp_path / name
     monkeypatch.chdir(root)
     paths = ProjectPaths(root)
 
-    # Register three roster members
+    # Register three roster members (plat acts as Lead / shared-resource owner under fail-closed authz)
+    for args in (
+        ["team", "member", "add", "plat", "--name", "Priya", "--role", "lead", "--email", "priya@example.com", "--json"],
+    ):
+        r = runner.invoke(app, args)
+        assert r.exit_code == EXIT_OK, r.output
+    monkeypatch.setenv("ATOOL_DEVELOPER", "plat")
     for args in (
         ["team", "member", "add", "dev-a", "--name", "Alice", "--role", "developer", "--email", "alice@example.com", "--json"],
         ["team", "member", "add", "dev-b", "--name", "Bob", "--role", "developer", "--email", "bob@example.com", "--json"],
-        ["team", "member", "add", "plat", "--name", "Priya", "--role", "shared-owner", "--email", "priya@example.com", "--json"],
     ):
         r = runner.invoke(app, args)
         assert r.exit_code == EXIT_OK, r.output

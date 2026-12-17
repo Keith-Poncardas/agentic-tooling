@@ -1,6 +1,6 @@
 ---
 title: Commands & CLI Reference
-description: Exhaustive, source-verified CLI reference for every atool v0.4.0 command, subcommand, argument, flag, exit code, example, expected output, and common error—audited directly against src/agentic_tooling/commands/*.py.
+description: Exhaustive, source-verified CLI reference for every atool v0.6.0 command, subcommand, argument, flag, exit code, example, expected output, and common error—audited directly against src/agentic_tooling/commands/*.py.
 keywords: [cli reference, commands, atool init, atool migrate, atool sync, atool upgrade, atool status, atool brief, atool check, atool approve, atool verify, atool config, atool roadmap, atool team, atool skill, atool memory, atool git, exit codes]
 ---
 
@@ -37,6 +37,7 @@ Initialize a new or existing directory with `.agentic/`, `docs/`, `specs/`, and 
   - `--git-workflow` — Opt into Optional Git Workflow rules (`workflow.git.enabled: true`).
   - `--mode TEXT` — Development mode: `individual` *(default)* or `team`.
   - `--team` — Shorthand for `--mode team` (also scaffolds `docs/team/`).
+  - `--team-preset TEXT` — Team Mode governance preset: `lite` *(default)*, `standard`, or `strict`.
   - `--no-git` — Skip `git init`.
   - `--non-interactive, -y` — Accept defaults/flags without prompts.
   - `--force` — Overwrite existing `.agentic/config.yaml`.
@@ -71,6 +72,7 @@ Scan an existing (brownfield) codebase, initialize `.agentic/` non-destructively
   - `--design-skill TEXT` — Preferred design skill name.
   - `--git-workflow` — Enable Optional Git Workflow (`workflow.git.enabled: true`).
   - `--mode TEXT` / `--team` — Choose `individual` *(default)* or `team`.
+  - `--team-preset TEXT` — Team Mode governance preset: `lite` *(default)*, `standard`, or `strict`.
   - `--no-git`, `--non-interactive, -y`, `--json`.
 - **Common errors:** Passing both `--db` and `--no-db`; passing a non-existent `--from` file path.
 
@@ -142,11 +144,11 @@ All roadmap mutations write `docs/roadmap/roadmap.yaml` (single source of truth)
 
 | Subcommand | Syntax & Key Options | Behavior & Common Errors |
 |---|---|---|
-| `validate` | `atool roadmap validate [--json]` | Verifies schema, unique IDs, valid statuses, and zero circular dependencies (`depends_on`). |
-| `render` | `atool roadmap render [--json]` | Re-validates, computes phase rollups, and regenerates `docs/roadmap/ROADMAP.md`. |
-| `next` | `atool roadmap next [--json]` | Shows the first `PLANNED` spec whose `depends_on` are all `IMPLEMENTED` / `INTEGRATION COMPLETED`. |
-| `start` | `atool roadmap start <SPEC_ID> [--allow-parallel] [--force] [--json]` | Marks `IN PROGRESS`, creates `specs/<id>-<slug>/`, and auto-branches if configured. Fails on unmet deps, sequential lock (Individual), or active boundary overlap (Team). |
-| `add` | `atool roadmap add --kind <feature\|fix> --title TEXT [-o OBJECTIVE] [-p PHASE] [--phase-title TEXT] [--phase-milestone TEXT] [-d DEP]... [-c CRITERIA]... [--start] [--allow-parallel] [--json]` | Allocates next `FEAT-NNN` or `FIX-NNN` (defaults to `FEATURES` or `FIXES` phase; auto-bootstraps `roadmap.yaml` if absent). `FIX-*` bypasses sequential lock on `--start`. |
+| `validate` | `atool roadmap validate [--json]` | Verifies schema, unique IDs, valid statuses, collaborative fields (`owner`, `priority`, `coordination`, `parallelizable`, `conflict_risks`), roster owner membership in Team Mode, and zero circular dependencies (`depends_on`). |
+| `render` | `atool roadmap render [--json]` | Re-validates, computes phase rollups, and regenerates `docs/roadmap/ROADMAP.md` (including Lead + per-Developer ownership, unassigned backlog, and conflict-risk map in Team Mode). |
+| `next` | `atool roadmap next [--dev ID] [--json]` | Shows the next eligible `PLANNED` spec. In Team Mode, filters strictly to the active developer's authorized assigned specs (Lead sees full team queue + unassigned backlog; exits `2` if unresolved). |
+| `start` | `atool roadmap start <SPEC_ID> [--allow-parallel] [--force] [--json]` | Marks `IN PROGRESS`, creates `specs/<id>-<slug>/`, and auto-branches if configured. Team Mode enforces owner/Lead authorization (no `--force` bypass for Developers), unmet deps, and boundary overlap checks. |
+| `add` | `atool roadmap add --kind <feature\|fix> --title TEXT [-o OBJECTIVE] [-p PHASE] [--phase-title TEXT] [--phase-milestone TEXT] [-d DEP]... [-c CRITERIA]... [--owner DEV] [--priority critical\|high\|medium\|low] [--coordination independent\|coordinated] [--parallelizable\|--no-parallelizable] [--coordination-notes TEXT] [--conflict-risk TEXT]... [--start] [--allow-parallel] [--json]` | Allocates next `FEAT-NNN` or `FIX-NNN` (Lead-only in Team Mode except draft-only fixes when `allow_dev_bug_draft: true`). Passing `--owner` in Team Mode syncs isolated `docs/team/features/<spec-id>.yaml`. |
 | `block` | `atool roadmap block <SPEC_ID> --reason|-r TEXT [--json]` | Marks spec `BLOCKED` with explicit `blocked_reason`. Fails if `--reason` is empty. |
 | `supersede` | `atool roadmap supersede <SPEC_ID> --by <NEW_ID> [--json]` | Marks spec `SUPERSEDED` while preserving history. Fails if `<NEW_ID>` does not exist or equals `<SPEC_ID>`. |
 | `complete` | `atool roadmap complete <SPEC_ID> [--force] [--json]` | Verifies `specs/<id>/verification.md` has `>=1` `[x]` and `0` `[ ]`, then stamps `IMPLEMENTED` (or `PENDING INTEGRATION` in Team Mode when connected & `require_integration_gate: true`). |
@@ -154,23 +156,27 @@ All roadmap mutations write `docs/roadmap/roadmap.yaml` (single source of truth)
 
 ---
 
-## 4. Team Mode (`atool team`, v0.4.0) {#cmd-team}
+## 4. Team Mode (`atool team`, v0.6.0) {#cmd-team}
 
-Manage Individual vs Team Mode, roster, boundaries, contracts, dependencies, guards, board, and integration gates.
+Manage Individual vs Team Mode, progressive presets (`lite` | `standard` | `strict`), governance guidelines, roster, boundaries, contracts, dependencies, guards, board, and integration gates.
 
 | Subcommand | Syntax & Key Options | Behavior |
 |---|---|---|
-| `status` | `atool team status [--dev ID] [--json]` | Shows mode (`individual`\|`team`), roster count, architecture/contract summary, and active resolved developer. |
-| `init` | `atool team init [--seed-git/--no-seed-git] [--sync/--no-sync] [--json]` | Enables `workflow.mode: team`, scaffolds `docs/team/`, optionally seeds initial `lead` from `git config`, and syncs adapters. |
+| `status` | `atool team status [--dev ID] [--json]` | Shows mode (`individual`\|`team`), active `preset`, governance toggles, `docs/team/guidelines.md` presence, roster count, architecture/contract summary, and active resolved developer. |
+| `init` | `atool team init [--preset lite\|standard\|strict] [--seed-git/--no-seed-git] [--sync/--no-sync] [--json]` | Enables `workflow.mode: team`, optionally applies a preset (`lite` default on fresh repos), scaffolds `docs/team/` (`roster.yaml`, `guidelines.md`, plus `architecture-map.yaml` when `require_architecture_map: true`), seeds initial `lead` from `git config`, and syncs adapters. |
+| `preset` | `atool team preset <lite\|standard\|strict> [--sync/--no-sync] [--json]` | Applies a progressive Team Mode preset profile (`lite`, `standard`, or `strict`), scaffolds `architecture-map.yaml` if transitioning into `standard`/`strict`, and re-syncs dynamic `team-workflow` rules across all enabled adapters. |
 | `mode` | `atool team mode <individual\|team> [--sync/--no-sync] [--json]` | Switches development modes non-destructively (preserves `docs/team/` when switching to `individual`). |
-| `whoami` | `atool team whoami [--dev ID] [--json]` | Shows resolved active developer (`--dev` → `ATOOL_DEVELOPER` → `git config user.email`). Exits `2` if unresolved. |
-| `member add` | `atool team member add <ID> --name|-n TEXT [--role|-r lead\|developer\|shared-owner] [--email|-e TEXT] [--team|-t SQUAD] [--json]` | Adds a unique lowercase handle to `docs/team/roster.yaml`. Requires Team Mode or existing roster. |
-| `member list` | `atool team member list [--role|-r ROLE] [--team|-t SQUAD] [--json]` | Lists registered members with optional role/squad filtering. |
-| `member remove` | `atool team member remove <ID> [--json]` | Removes a member from `docs/team/roster.yaml`. |
-| `contract new` | `atool team contract new <ID> --owner|-o DEV [--kind|-k api\|service\|data\|event\|ui\|schema] [--provider|-p MOD] [--consumer|-c MOD]... [--title|-t TEXT] [--json]` | Creates `docs/team/contracts/<id>.md` (`status: draft`) with YAML frontmatter and open-question checklist. |
+| `whoami` | `atool team whoami [--dev ID] [--json]` | Shows resolved active developer (`--dev` read-only → `ATOOL_DEVELOPER` → `git config user.email`). Exits `2` if unresolved. |
+| `authorize` | `atool team authorize <ACTION> [--spec SPEC_ID] [--dev ID] [--json]` | Read-only authorization preflight checking whether the resolved developer is permitted to execute `<ACTION>` (e.g., `roadmap.create_feature`, `spec.implement`, `approve.project`). Exits `0` if allowed, `1` if denied. |
+| `validate-roster` | `atool team validate-roster [--json]` | Audits `docs/team/roster.yaml` for `>= 1` Lead Developer, required format-validated unique emails, valid roles, and zero conflicts. Exits `0` (valid), `2` (warnings), or `1` (errors). |
+| `member add` | `atool team member add [ID] --name|-n TEXT [--role|-r lead\|developer\|shared-owner] [--email|-e TEXT] [--team|-t SQUAD] [--responsibilities TEXT] [--json]` | Adds a member to `docs/team/roster.yaml` (auto-derives lowercase ID from email local-part or name when omitted; Lead-gated once `>= 1` Lead exists). |
+| `member update` | `atool team member update <ID> [--name|-n TEXT] [--role|-r ROLE] [--email|-e TEXT] [--team|-t SQUAD] [--responsibilities TEXT] [--json]` | Updates an existing member's name, role, email, squad, or responsibilities (blocks demoting the last Lead when `require_lead: true`). |
+| `member list` | `atool team member list [--role|-r ROLE] [--team|-t SQUAD] [--json]` | Lists registered members including roles, emails, squads, and responsibilities. |
+| `member remove` | `atool team member remove <ID> [--json]` | Removes a member from `docs/team/roster.yaml` (Lead-gated; blocks removing the last Lead when `require_lead: true`). |
+| `contract new` | `atool team contract new <ID> --owner|-o DEV [--kind|-k api\|service\|data\|event\|ui\|schema] [--provider|-p MOD] [--consumer|-c MOD]... [--title|-t TEXT] [--json]` | Creates `docs/team/contracts/<id>.md` (`status: draft`) with YAML frontmatter and open-question checklist (Lead-gated). |
 | `contract list` | `atool team contract list [--status|-s draft\|approved] [--owner|-o DEV] [--json]` | Lists contracts, owners, provider modules, statuses, and unresolved open-question counts. |
-| `assign` | `atool team assign <SPEC_ID> --owner|-o DEV [--module|-m MOD] [--path|-p GLOB]... [--shared RES]... [--provides CID]... [--consumes CID]... [--db-schema TABLE]... [--migration-path GLOB]... [--integration-point NOTE]... [--force] [--json]` | Dry-run validates ownership/boundaries/contracts, inherits module globs when `--module` is passed, and writes isolated `docs/team/features/<spec-id>.yaml`. |
-| `unassign` | `atool team unassign <SPEC_ID> [--json]` | Removes `docs/team/features/<spec-id>.yaml`. |
+| `assign` | `atool team assign <SPEC_ID> --owner|-o DEV [--module|-m MOD] [--path|-p GLOB]... [--shared RES]... [--provides CID]... [--consumes CID]... [--db-schema TABLE]... [--migration-path GLOB]... [--integration-point NOTE]... [--force] [--json]` | Lead-gated: dry-run validates ownership/boundaries/contracts, writes isolated `docs/team/features/<spec-id>.yaml`, and syncs `owner` into `docs/roadmap/roadmap.yaml` + `ROADMAP.md`. |
+| `unassign` | `atool team unassign <SPEC_ID> [--json]` | Lead-gated: removes `docs/team/features/<spec-id>.yaml` and clears `owner` in `docs/roadmap/roadmap.yaml` + `ROADMAP.md`. |
 | `validate` | `atool team validate [--json]` | Validates `architecture-map.yaml`, contracts, disjoint file/directory globs, DB schemas/migrations, shared resources, and assignments. Exits `0`, `1` (errors), or `2` (warnings). |
 | `deps` | `atool team deps <SPEC_ID> [--json]` | Analyzes upstream dependencies (`satisfied`, `contract_ready`, or `blocked`), missing/unapproved contracts, and incomplete `foundation_spec`s. Exits `0` if ready, `2` if blocked. |
 | `check` | `atool team check <SPEC_ID> [--file|-f PATH]... [--context|-c dev\|check\|verify\|integrate] [--override] [--json]` | Inspects Git working tree (or explicit `--file` paths) + contract drift against declared boundaries (`strict\|warn\|off`). Escalates to `ERROR` (`1`) in `verify`/`integrate` contexts. |

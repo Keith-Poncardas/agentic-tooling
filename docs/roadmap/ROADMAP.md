@@ -3,11 +3,11 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 25/27 specifications implemented (93%)
+- **Progress:** 30/32 specifications implemented (94%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 25 |
+| IMPLEMENTED | 30 |
 | IN PROGRESS | 0 |
 | PLANNED | 2 |
 | BLOCKED | 0 |
@@ -60,6 +60,13 @@ DOCS-SITE — Official Bilingual Documentation Website (EN / FIL)  [STATUS: IMPL
     [IMPLEMENTED] FEAT-014 — Feature-by-Feature Guides & v0.4.0 Individual vs Team Mode Deep-Dive (EN + FIL)
     [IMPLEMENTED] FEAT-015 — Complete CLI & Skills Reference, Troubleshooting, FAQ & Changelog (EN + FIL)
     [IMPLEMENTED] FEAT-016 — Vercel Production Config, Deployment Guide, README Integration & E2E Quality Verification
+
+TEAM-GOVERNANCE — Team-Based Agentic Workflow, Role Governance & Collaborative Roadmap  [STATUS: IMPLEMENTED]
+    [IMPLEMENTED] FEAT-017 — Team Workflow Presets, Governance Policy Config & Dynamic Enforcement Rules
+    [IMPLEMENTED] FEAT-018 — Interactive /agentic-assign-team Skill & Strict Roster Conflict Validation
+    [IMPLEMENTED] FEAT-019 — Deterministic Role-Based Feature Authorization & Lead Authority Guards (CLI + SDD Skills)
+    [IMPLEMENTED] FEAT-020 — Team-Oriented Roadmap Engine, Collaborative Metadata & Role-Filtered Actionable Views
+    [IMPLEMENTED] FEAT-021 — Multi-Developer E2E Verification, README Operating Guide & Bilingual Docs Sync
 
 ```
 
@@ -323,3 +330,51 @@ DOCS-SITE — Official Bilingual Documentation Website (EN / FIL)  [STATUS: IMPL
   - [x] website/vercel.json and Vite build produce a clean production SPA bundle with working deep-link rewrites and zero auto-deploy
   - [x] EN and FIL Deployment to Vercel guide covers build config, SPA routing, GitHub integration, custom domain, and post-deployment verification
   - [x] Full verification passes: npm run typecheck, npm run build, npm test (parity + links + UI smoke), uv run pytest, ruff check, and zero website leakage into Python wheel
+
+### TEAM-GOVERNANCE — Team-Based Agentic Workflow, Role Governance & Collaborative Roadmap (`IMPLEMENTED`)
+**Milestone:** Enforced Lead Developer authority, progressive presets, interactive /agentic-assign-team onboarding, role-based feature authorization across CLI and skills, and collaborative team-oriented roadmaps
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-017: Team Workflow Presets, Governance Policy Config & Dynamic Enforcement Rules
+- **Objective:** Introduce progressive workflow.team.preset profiles (lite/standard/strict), structured role-permission and governance toggles in .agentic/config.yaml with non-destructive atool upgrade migration, optional docs/team/guidelines.md, and upgraded dynamic team-workflow rule compilation across all 6 agent adapters while keeping Individual Mode zero-overhead.
+- **Depends on:** None
+- **Completed at:** `2026-12-17T08:20:45Z`
+- **Acceptance Criteria:**
+  - [x] workflow.team.preset (lite|standard|strict) and governance flags migrate non-destructively via atool upgrade with full backward compatibility for existing v0.4.0 Team Mode repos
+  - [x] Optional docs/team/guidelines.md and workflow.team governance policy compile cleanly into dynamic team-workflow rules across all 6 adapters (auto-pruned in Individual Mode)
+  - [x] Preset profiles cleanly toggle optional heavy gates (architecture-map, integration gate, boundary enforcement) without breaking existing docs/team/ schemas
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-018: Interactive /agentic-assign-team Skill & Strict Roster Conflict Validation
+- **Objective:** Upgrade docs/team/roster.yaml schema and validation (required format-validated unique emails, member responsibilities, >= 1 Lead Developer enforcement, conflict detection, deterministic ID auto-derivation, and atool team member update/validate-roster helpers) and ship the dedicated /agentic-assign-team core skill across all 6 adapters with interactive clarification, preview confirmation, and Lead gating after bootstrap.
+- **Depends on:** FEAT-017
+- **Completed at:** `2026-12-17T08:52:17Z`
+- **Acceptance Criteria:**
+  - [x] Team Mode roster validation enforces format-validated unique emails, explicit roles (lead|developer|shared-owner), optional responsibilities, and >= 1 Lead Developer
+  - [x] Deterministic member ID derivation (email local-part with slugified-name fallback and collision handling) and atool team member update/validate-roster CLI commands work with --json
+  - [x] /agentic-assign-team compiles across all 6 adapters (including Antigravity workflows with Unix LF), clarifies ambiguous assignments interactively, requires confirmation before saving, and restricts roster edits to Leads after bootstrap
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-019: Deterministic Role-Based Feature Authorization & Lead Authority Guards (CLI + SDD Skills)
+- **Objective:** Build a zero-LLM authorization engine (team_auth.py + atool team authorize --json) separating codebase access from feature authorization with fail-closed identity on Team Mode mutations, read-only --dev, non-bypassable non-Lead blocks, balanced Lead vs Developer permissions, and mandatory identity/authorization gates across atool CLI commands, atool brief, and all SDD skills.
+- **Depends on:** FEAT-017, FEAT-018
+- **Completed at:** `2026-12-17T10:17:14Z`
+- **Acceptance Criteria:**
+  - [x] Unresolved identity fails closed (exit 1) on Team Mode mutations; --dev is restricted to read-only views while mutations resolve strictly via git config user.email or ATOOL_DEVELOPER
+  - [x] Non-Lead developers are deterministically blocked (zero --force bypass) from creating features, claiming unassigned tasks, modifying other developers' features/specs, or altering roadmap/team governance while authorized on their own assigned specs
+  - [x] atool team, atool roadmap, atool check, atool approve, atool brief --json, and all SDD skills (/agentic-feature, /agentic-fix, /agentic-spec, /agentic-plan, /agentic-implement, /agentic-verify, /agentic-team) enforce role/assignment authorization with clear violation explanations
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-020: Team-Oriented Roadmap Engine, Collaborative Metadata & Role-Filtered Actionable Views
+- **Objective:** Extend docs/roadmap/roadmap.yaml spec schema with optional Team Mode planning fields (owner, priority, coordination/parallelizable, conflict_risks) synced with isolated docs/team/features/<spec-id>.yaml, upgrade ROADMAP.md rendering for Lead vs per-Developer ownership and conflict zones, make atool roadmap next / my-work / brief role-filtered, and upgrade /agentic-roadmap for collaborative conflict-minimized planning.
+- **Depends on:** FEAT-017, FEAT-018, FEAT-019
+- **Completed at:** `2026-12-17T12:59:08Z`
+- **Acceptance Criteria:**
+  - [x] roadmap.yaml supports optional owner, priority, coordination/parallelizable, and conflict_risks fields synced cleanly with isolated docs/team/features/<spec-id>.yaml while keeping Individual Mode unchanged
+  - [x] atool roadmap render produces Team Mode ROADMAP.md with Lead vs per-Developer ownership sections, priorities, dependencies, independent vs coordination-needed tasks, and conflict warnings
+  - [x] atool roadmap next, atool team my-work, atool brief --json, and /agentic-roadmap surface only authorized actionable tasks to Developers while giving Leads full team distribution visibility
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-021: Multi-Developer E2E Verification, README Operating Guide & Bilingual Docs Sync
+- **Objective:** Deliver comprehensive E2E pytest suites simulating 1 Lead + 2 Developers across presets, /agentic-assign-team, fail-closed authorization blocks, collaborative team roadmaps, and Individual Mode zero-regression, plus full operating guide and CLI/Skills sync across README.md, docs/, and bilingual website/src/content/{en,fil}/.
+- **Depends on:** FEAT-017, FEAT-018, FEAT-019, FEAT-020
+- **Completed at:** `2026-12-17T13:29:08Z`
+- **Acceptance Criteria:**
+  - [x] End-to-end pytest suites verify multi-developer (1 Lead + 2 Developers) authorization enforcement, interactive roster validation, team roadmap generation, and Individual Mode zero-overhead regression
+  - [x] README.md, docs/, and bilingual website/src/content/{en,fil}/ accurately document presets, /agentic-assign-team, Lead vs Developer authorization, and Team-Oriented Roadmaps with 100% EN/FIL parity and zero broken links
+  - [x] Full verification passes: pytest, ruff check src tests, wheel hygiene check, and website npm typecheck/build/test

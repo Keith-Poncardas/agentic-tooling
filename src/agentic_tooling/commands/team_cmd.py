@@ -12,8 +12,10 @@ from agentic_tooling import EXIT_ERROR, EXIT_OK, EXIT_WARN
 from agentic_tooling.adapters import sync_all_adapters
 from agentic_tooling.commands._output import console, emit_json, fail
 from agentic_tooling.config import (
+    SUPPORTED_TEAM_PRESETS,
     SUPPORTED_WORKFLOW_MODES,
     ConfigError,
+    apply_team_preset,
     load_config,
     save_config,
     set_config_value,
@@ -23,11 +25,19 @@ from agentic_tooling.team import (
     SUPPORTED_MEMBER_ROLES,
     TeamError,
     add_member,
+    check_roster_mutation_allowed,
     ensure_team_workspace,
     is_team_mode,
     list_members,
     remove_member,
     resolve_active_developer,
+    update_member,
+    validate_roster_conflicts,
+)
+from agentic_tooling.team_auth import (
+    SUPPORTED_AUTH_ACTIONS,
+    authorize_action,
+    require_authorized,
 )
 from agentic_tooling.team_board import (
     STATUS_DISPLAY_LABELS,
@@ -103,11 +113,14 @@ def team_status(
         "status": "ok",
         "workflow_mode": mode,
         "team_mode_enabled": is_team_mode(config),
+        "preset": team_cfg.get("preset", "lite"),
         "team_config": team_cfg,
         "workspace": {
             "team_dir_exists": paths.team_dir.is_dir(),
             "roster_exists": paths.team_roster_file.is_file(),
             "roster_path": paths.team_roster_file.relative_to(paths.root).as_posix(),
+            "guidelines_exists": paths.team_guidelines_file.is_file(),
+            "guidelines_path": paths.team_guidelines_file.relative_to(paths.root).as_posix(),
             "architecture_map_exists": paths.team_architecture_map_file.is_file(),
             "architecture_map_path": paths.team_architecture_map_file.relative_to(paths.root).as_posix(),
         },
@@ -140,10 +153,17 @@ def team_status(
         "\n[dim]Individual Mode is active (zero team overhead). Run `atool team init` or `atool team mode team` to enable Team Mode.[/dim]"
         if mode == "individual"
         else (
-            f"\n• Boundary enforcement: [bold]{team_cfg['boundary_enforcement']}[/bold]"
+            f"\n• Preset: [bold]{team_cfg.get('preset', 'lite')}[/bold]"
+            f" | Boundary enforcement: [bold]{team_cfg['boundary_enforcement']}[/bold]"
+            f" | Architecture map: [bold]{team_cfg.get('require_architecture_map', False)}[/bold]"
+            f" | Integration gate: [bold]{team_cfg['require_integration_gate']}[/bold]"
+            f"\n• Governance: require_lead=[bold]{team_cfg.get('require_lead', True)}[/bold]"
+            f" | require_email=[bold]{team_cfg.get('require_email', True)}[/bold]"
+            f" | lead_only_completion=[bold]{team_cfg.get('lead_only_completion', False)}[/bold]"
+            f" | allow_dev_bug_draft=[bold]{team_cfg.get('allow_dev_bug_draft', False)}[/bold]"
+            f"\n• Guidelines (`docs/team/guidelines.md`): [bold]{'present' if paths.team_guidelines_file.is_file() else 'absent'}[/bold]"
             f" | Parallel across owners: [bold]{team_cfg['allow_parallel_across_owners']}[/bold]"
             f" | Max active/dev: [bold]{team_cfg['max_active_per_developer']}[/bold]"
-            f" | Integration gate: [bold]{team_cfg['require_integration_gate']}[/bold]"
         )
     )
     console.print(
@@ -159,6 +179,13 @@ def team_status(
 
 @team_app.command("init")
 def team_init(
+    preset: Annotated[
+        str | None,
+        typer.Option(
+            "--preset",
+            help=f"Team workflow preset ({' | '.join(SUPPORTED_TEAM_PRESETS)}). Defaults to current preset (lite for fresh projects).",
+        ),
+    ] = None,
     seed_git: Annotated[
         bool,
         typer.Option(
@@ -177,15 +204,20 @@ def team_init(
         paths = get_project_paths()
         config = load_config(paths.config_file)
         updated = set_config_value(config, "workflow.mode", "team")
+        if preset is not None:
+            updated = apply_team_preset(updated, preset)
         saved = save_config(paths.config_file, updated)
         workspace = ensure_team_workspace(paths, seed_from_git=seed_git, config=saved)
         sync_payload = sync_all_adapters(paths, saved).to_dict() if sync else None
     except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
         fail(str(exc), as_json=as_json)
 
+    active_preset = saved["workflow"]["team"]["preset"]
     payload = {
         "status": "ok",
         "workflow_mode": saved["workflow"]["mode"],
+        "preset": active_preset,
+        "team_config": saved["workflow"]["team"],
         "workspace": workspace,
         "synced": sync,
         "sync": sync_payload,
@@ -202,12 +234,69 @@ def team_init(
     )
     console.print(
         Panel(
-            f"[bold green]Enabled Team Mode[/bold green] (`workflow.mode = team`)\n"
+            f"[bold green]Enabled Team Mode[/bold green] (`workflow.mode = team`, preset: `[bold]{active_preset}[/bold]`)\n"
             f"• Workspace: `docs/team/` ({len(workspace['created_dirs'])} dir(s), {len(workspace['created_files'])} file(s) created)"
             f"{seed_line}\n"
             f"• Adapters synced: [bold]{sync}[/bold]\n\n"
             f"[bold]Next step:[/bold] Add team members with [cyan]atool team member add <id> --name \"...\" --email \"...\"[/cyan].",
             title="atool team init",
+        )
+    )
+
+
+@team_app.command("preset")
+def team_preset_command(
+    target_preset: Annotated[
+        str,
+        typer.Argument(help=f"Team workflow preset ({' | '.join(SUPPORTED_TEAM_PRESETS)})."),
+    ],
+    sync: Annotated[
+        bool,
+        typer.Option("--sync/--no-sync", help="Re-run 'atool sync' after applying preset."),
+    ] = True,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Apply a progressive Team Mode preset (`lite`, `standard`, or `strict`) and re-sync rules."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        require_authorized(paths, config, action="team.config")
+        previous_preset = config["workflow"]["team"]["preset"]
+        updated = apply_team_preset(config, target_preset)
+        saved = save_config(paths.config_file, updated)
+        workspace = (
+            ensure_team_workspace(paths, seed_from_git=False, config=saved)
+            if is_team_mode(saved)
+            else None
+        )
+        sync_payload = sync_all_adapters(paths, saved).to_dict() if sync else None
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    new_preset = saved["workflow"]["team"]["preset"]
+    payload = {
+        "status": "ok",
+        "previous_preset": previous_preset,
+        "preset": new_preset,
+        "workflow_mode": saved["workflow"]["mode"],
+        "team_config": saved["workflow"]["team"],
+        "workspace": workspace,
+        "synced": sync,
+        "sync": sync_payload,
+    }
+    if as_json:
+        emit_json(payload)
+        return
+
+    console.print(
+        Panel(
+            f"[bold green]Applied Team Mode preset[/bold green]: `{previous_preset}` -> `[bold]{new_preset}[/bold]`\n"
+            f"• Boundary enforcement: [bold]{saved['workflow']['team']['boundary_enforcement']}[/bold]"
+            f" | Architecture map: [bold]{saved['workflow']['team']['require_architecture_map']}[/bold]"
+            f" | Integration gate: [bold]{saved['workflow']['team']['require_integration_gate']}[/bold]"
+            f" | Lead-only completion: [bold]{saved['workflow']['team']['lead_only_completion']}[/bold]\n"
+            f"• Adapters synced: [bold]{sync}[/bold]",
+            title="atool team preset",
         )
     )
 
@@ -228,6 +317,8 @@ def team_mode(
     try:
         paths = get_project_paths()
         config = load_config(paths.config_file)
+        if is_team_mode(config):
+            require_authorized(paths, config, action="team.config")
         previous_mode = config["workflow"]["mode"]
         updated = set_config_value(config, "workflow.mode", target_mode)
         saved = save_config(paths.config_file, updated)
@@ -303,27 +394,106 @@ def team_whoami(
     raise typer.Exit(code=exit_code)
 
 
+@team_app.command("authorize")
+def team_authorize(
+    action: Annotated[
+        str,
+        typer.Argument(
+            help=f"Canonical action to authorize ({', '.join(SUPPORTED_AUTH_ACTIONS)})."
+        ),
+    ],
+    spec: Annotated[
+        str | None,
+        typer.Option("--spec", "-s", help="Target specification or fix ID for spec-scoped actions."),
+    ] = None,
+    dev: Annotated[
+        str | None,
+        typer.Option(
+            "--dev",
+            help="Read-only inspection override to check authorization for a specific developer ID.",
+        ),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Deterministically evaluate role and feature-ownership authorization for an action."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        decision = authorize_action(
+            paths,
+            config,
+            action=action,
+            spec_id=spec,
+            explicit_dev=dev,
+            allow_explicit_dev=True,
+        )
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    payload = {
+        "status": "ok" if decision.allowed else "denied",
+        **decision.to_dict(),
+    }
+    if as_json:
+        emit_json(payload)
+        if not decision.allowed:
+            raise typer.Exit(code=decision.exit_code)
+        return
+
+    badge = "[bold green]AUTHORIZED[/bold green]" if decision.allowed else "[bold red]UNAUTHORIZED[/bold red]"
+    actor_line = (
+        f"[bold]{decision.actor.id}[/bold] (role: {decision.actor.role}, via `{decision.identity_source}`)"
+        if decision.actor is not None
+        else f"[yellow]unresolved[/yellow] (source: `{decision.identity_source}`)"
+    )
+    lines = [
+        f"• Decision: {badge} (`{decision.code}`)",
+        f"• Action: [cyan]{decision.action}[/cyan]"
+        + (f" | Spec: [bold]{decision.spec_id}[/bold] (owner: {decision.spec_owner or 'unassigned'})" if decision.spec_id else ""),
+        f"• Actor: {actor_line}",
+        f"• Reason: {decision.reason}",
+    ]
+    if decision.hint:
+        lines.append(f"• Hint: [dim]{decision.hint}[/dim]")
+    console.print(Panel("\n".join(lines), title="atool team authorize"))
+    if not decision.allowed:
+        raise typer.Exit(code=decision.exit_code)
+
+
 @member_app.command("add")
 def team_member_add(
     member_id: Annotated[
-        str,
-        typer.Argument(help="Unique lowercase handle (e.g., dev-a, alice, auth-squad)."),
-    ],
+        str | None,
+        typer.Argument(
+            help="Optional unique lowercase handle (auto-derived from email local-part or name when omitted)."
+        ),
+    ] = None,
     name: Annotated[
         str,
         typer.Option("--name", "-n", help="Display name for the developer or squad."),
-    ],
+    ] = "",
     role: Annotated[
         str,
         typer.Option("--role", "-r", help=f"Role: {', '.join(SUPPORTED_MEMBER_ROLES)}."),
     ] = "developer",
     email: Annotated[
         str,
-        typer.Option("--email", "-e", help="Optional Git email for automatic identity matching."),
+        typer.Option(
+            "--email",
+            "-e",
+            help="Unique valid email address for identity matching (required in Team Mode when require_email is true).",
+        ),
     ] = "",
     team: Annotated[
         str,
         typer.Option("--team", "-t", help="Optional sub-team or squad label."),
+    ] = "",
+    responsibilities: Annotated[
+        str,
+        typer.Option(
+            "--responsibilities",
+            help="Optional concise summary of this member's responsibilities.",
+        ),
     ] = "",
     as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
 ) -> None:
@@ -336,7 +506,13 @@ def team_member_add(
                 "Project is currently in Individual Mode (`workflow.mode: individual`). "
                 "Run 'atool team init' or 'atool team mode team' before adding team members."
             )
-        ensure_team_workspace(paths, seed_from_git=False)
+        check_roster_mutation_allowed(paths, config)
+        ensure_team_workspace(paths, seed_from_git=False, config=config)
+        require_email = (
+            bool(config["workflow"]["team"].get("require_email", True))
+            if is_team_mode(config)
+            else False
+        )
         member = add_member(
             paths,
             member_id=member_id,
@@ -344,6 +520,8 @@ def team_member_add(
             role=role,
             email=email,
             team=team,
+            responsibilities=responsibilities,
+            require_email=require_email,
         )
     except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
         fail(str(exc), as_json=as_json)
@@ -358,6 +536,72 @@ def team_member_add(
         return
     console.print(
         f"[bold green]Added team member[/bold green] [cyan]{member.id}[/cyan] "
+        f"({member.name}, role: {member.role})"
+    )
+
+
+@member_app.command("update")
+def team_member_update(
+    member_id: Annotated[str, typer.Argument(help="Existing member ID to update.")],
+    name: Annotated[
+        str | None,
+        typer.Option("--name", "-n", help="Updated display name."),
+    ] = None,
+    role: Annotated[
+        str | None,
+        typer.Option("--role", "-r", help=f"Updated role: {', '.join(SUPPORTED_MEMBER_ROLES)}."),
+    ] = None,
+    email: Annotated[
+        str | None,
+        typer.Option("--email", "-e", help="Updated unique email address."),
+    ] = None,
+    team: Annotated[
+        str | None,
+        typer.Option("--team", "-t", help="Updated sub-team / squad label."),
+    ] = None,
+    responsibilities: Annotated[
+        str | None,
+        typer.Option("--responsibilities", help="Updated responsibilities description."),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Update an existing team member's role, email, team, or responsibilities."""
+    if all(v is None for v in (name, role, email, team, responsibilities)):
+        fail(
+            "Provide at least one option to update (--name, --role, --email, --team, or --responsibilities).",
+            as_json=as_json,
+        )
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        check_roster_mutation_allowed(paths, config)
+        team_mode = is_team_mode(config)
+        require_email = bool(config["workflow"]["team"].get("require_email", True)) if team_mode else False
+        require_lead = bool(config["workflow"]["team"].get("require_lead", True)) if team_mode else False
+        member = update_member(
+            paths,
+            member_id=member_id,
+            name=name,
+            role=role,
+            email=email,
+            team=team,
+            responsibilities=responsibilities,
+            require_email=require_email,
+            require_lead=require_lead,
+        )
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    payload = {
+        "status": "ok",
+        "member": member.to_dict(),
+        "roster_path": paths.team_roster_file.relative_to(paths.root).as_posix(),
+    }
+    if as_json:
+        emit_json(payload)
+        return
+    console.print(
+        f"[bold green]Updated team member[/bold green] [cyan]{member.id}[/cyan] "
         f"({member.name}, role: {member.role})"
     )
 
@@ -400,8 +644,16 @@ def team_member_list(
     table.add_column("Role", style="magenta")
     table.add_column("Email")
     table.add_column("Team / Squad")
+    table.add_column("Responsibilities")
     for m in members:
-        table.add_row(m.id, m.name, m.role, m.email or "-", m.team or "-")
+        table.add_row(
+            m.id,
+            m.name,
+            m.role,
+            m.email or "-",
+            m.team or "-",
+            m.responsibilities or "-",
+        )
     console.print(table)
 
 
@@ -413,8 +665,15 @@ def team_member_remove(
     """Remove a developer or squad member from `docs/team/roster.yaml`."""
     try:
         paths = get_project_paths()
-        removed = remove_member(paths, member_id)
-    except (ProjectNotInitializedError, TeamError) as exc:
+        config = load_config(paths.config_file)
+        check_roster_mutation_allowed(paths, config)
+        require_lead = (
+            bool(config["workflow"]["team"].get("require_lead", True))
+            if is_team_mode(config)
+            else False
+        )
+        removed = remove_member(paths, member_id, require_lead=require_lead)
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
         fail(str(exc), as_json=as_json)
 
     payload = {
@@ -426,6 +685,50 @@ def team_member_remove(
         emit_json(payload)
         return
     console.print(f"[bold green]Removed team member[/bold green] [cyan]{removed.id}[/cyan]")
+
+
+@team_app.command("validate-roster")
+def team_validate_roster(
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
+) -> None:
+    """Audit `docs/team/roster.yaml` for missing Lead Developer, email conflicts, and role errors."""
+    try:
+        paths = get_project_paths()
+        config = load_config(paths.config_file)
+        report = validate_roster_conflicts(paths, config)
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
+        fail(str(exc), as_json=as_json)
+
+    status_str = (
+        "ok"
+        if report.exit_code == EXIT_OK
+        else ("warn" if report.exit_code == EXIT_WARN else "error")
+    )
+    payload = {
+        "status": status_str,
+        **report.to_dict(),
+    }
+    if as_json:
+        emit_json(payload)
+        if report.exit_code != EXIT_OK:
+            raise typer.Exit(code=report.exit_code)
+        return
+
+    badge = (
+        "[bold green]VALID[/bold green]"
+        if report.exit_code == EXIT_OK
+        else ("[bold yellow]WARNINGS[/bold yellow]" if report.exit_code == EXIT_WARN else "[bold red]INVALID[/bold red]")
+    )
+    lines = [
+        f"• Roster status: {badge} ({report.members_count} member(s), leads: {', '.join(report.leads) or 'none'})"
+    ]
+    for issue in report.errors:
+        lines.append(f"[red]ERROR[/red] ({issue.code}): {issue.message}")
+    for issue in report.warnings:
+        lines.append(f"[yellow]WARN[/yellow] ({issue.code}): {issue.message}")
+    console.print(Panel("\n".join(lines), title="atool team validate-roster"))
+    if report.exit_code != EXIT_OK:
+        raise typer.Exit(code=report.exit_code)
 
 
 @contract_app.command("new")
@@ -465,6 +768,7 @@ def team_contract_new(
                 "Project is currently in Individual Mode (`workflow.mode: individual`). "
                 "Run 'atool team init' first."
             )
+        require_authorized(paths, config, action="team.contract.create")
         ensure_team_workspace(paths, seed_from_git=False, config=config)
         summary = create_contract(
             paths,
@@ -594,6 +898,7 @@ def team_assign(
                 "Project is currently in Individual Mode (`workflow.mode: individual`). "
                 "Enable Team Mode via 'atool team init' or 'atool team mode team' first."
             )
+        require_authorized(paths, config, action="team.assign", spec_id=spec_id, force=force)
         ensure_team_workspace(paths, seed_from_git=False, config=config)
         assignment, report, saved_path = assign_feature(
             paths,
@@ -641,8 +946,10 @@ def team_unassign(
     """Remove an isolated per-spec assignment (`docs/team/features/<spec-id>.yaml`)."""
     try:
         paths = get_project_paths()
-        removed_path = unassign_feature(paths, spec_id)
-    except (ProjectNotInitializedError, TeamError) as exc:
+        config = load_config(paths.config_file)
+        require_authorized(paths, config, action="team.assign", spec_id=spec_id)
+        removed_path = unassign_feature(paths, spec_id, config=config)
+    except (ProjectNotInitializedError, ConfigError, TeamError) as exc:
         fail(str(exc), as_json=as_json)
 
     payload = {
@@ -949,11 +1256,13 @@ def team_my_work(
         return
 
     dev_info = view["developer"]
+    actionable_count = len(view.get("actionable_next", []))
     console.print(
         Panel.fit(
             f"[bold cyan]{dev_info['id']}[/bold cyan] — {dev_info['name']} "
             f"(role: {dev_info['role']}, via `{view['resolution_source']}`)\n"
-            f"Assigned features: [bold]{len(view['assigned_features'])}[/bold] | "
+            f"Assigned features: [bold]{len(view['assigned_features'])}[/bold] "
+            f"(ready to start: [bold green]{actionable_count}[/bold green]) | "
             f"Shared components available: [bold]{sum(1 for s in view['available_shared_resources'] if s['available_for_use'])}/{len(view['available_shared_resources'])}[/bold]",
             title="atool team my-work",
         )
@@ -962,18 +1271,34 @@ def team_my_work(
         table = Table(title="Your Assigned Features")
         table.add_column("Spec", style="cyan")
         table.add_column("Title")
-        table.add_column("State", style="magenta")
+        table.add_column("Priority", style="magenta")
+        table.add_column("State", style="bold")
+        table.add_column("Mode")
         table.add_column("Can Start")
-        table.add_column("Blockers / Notes")
+        table.add_column("Blockers / Conflict Risks")
         for f in view["assigned_features"]:
+            mode_s = str(f.get("coordination") or "independent") + (
+                " (parallel)" if f.get("parallelizable") else ""
+            )
+            notes = list(f.get("blocking_reasons") or [])
+            if f.get("conflict_risks"):
+                notes.append("Risks: " + "; ".join(f["conflict_risks"]))
             table.add_row(
                 f["spec_id"],
                 f["title"],
+                f.get("priority") or "-",
                 f["display_status"],
+                mode_s,
                 "Yes" if f["can_start"] else "No",
-                "; ".join(f["blocking_reasons"]) or "-",
+                "; ".join(notes) or "-",
             )
         console.print(table)
+    lead_overview = view.get("lead_overview")
+    if isinstance(lead_overview, dict) and lead_overview.get("unassigned_backlog"):
+        ids = ", ".join(item["spec_id"] for item in lead_overview["unassigned_backlog"])
+        console.print(
+            f"[yellow]Lead Overview — Unassigned Backlog ({len(lead_overview['unassigned_backlog'])}):[/yellow] {ids}"
+        )
 
 
 @team_app.command("integrate")

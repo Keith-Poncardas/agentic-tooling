@@ -15,8 +15,8 @@ All inspection/check commands support `--json` for deterministic consumption by 
 ## `atool` CLI Reference
 
 ### Initialization, Migration, Sync & Upgrade
-- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--branch-per-spec] [--git-workflow] [--mode <individual|team>] [--team] [--no-git] [--non-interactive] [--force] [--json]`
-- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--design-skill <name>] [--git-workflow] [--mode <individual|team>] [--team] [--no-git] [--non-interactive] [--json]`
+- `atool init [dir] [--here] [--agent ...] [--no-db] [--no-design] [--design-skill <name>] [--branch-per-spec] [--git-workflow] [--mode <individual|team>] [--team] [--team-preset <lite|standard|strict>] [--no-git] [--non-interactive] [--force] [--json]`
+- `atool migrate [--from <path> ...] [--scan-only] [--agent ...] [--no-db|--db] [--no-design|--design] [--design-skill <name>] [--git-workflow] [--mode <individual|team>] [--team] [--team-preset <lite|standard|strict>] [--no-git] [--non-interactive] [--json]`
 - `atool sync [--upgrade] [--force] [--json]`
 - `atool upgrade [--force] [--json]`
 
@@ -45,10 +45,14 @@ All inspection/check commands support `--json` for deterministic consumption by 
 
 ### Optional Multi-Developer & Team Mode
 - `atool team status [--dev <id>] [--json]`
-- `atool team init [--seed-git/--no-seed-git] [--sync/--no-sync] [--json]`
-- `atool team mode <individual|team> [--sync/--no-sync] [--json]`
+- `atool team init [--preset lite|standard|strict] [--seed-git/--no-seed-git] [--sync/--no-sync] [--json]`
+- `atool team mode <individual|team> [--preset lite|standard|strict] [--sync/--no-sync] [--json]`
+- `atool team preset [lite|standard|strict] [--sync/--no-sync] [--json]`
 - `atool team whoami [--dev <id>] [--json]`
-- `atool team member add <id> --name "<Name>" [--role lead|developer|shared-owner] [--email "<email>"] [--team "<squad>"] [--json]`
+- `atool team authorize <action> [--spec <spec-id>] [--dev <id>] [--json]`
+- `atool team validate-roster [--json]`
+- `atool team member add [id] --name "<Name>" [--role lead|developer|shared-owner] [--email "<email>"] [--team "<squad>"] [--responsibilities "<summary>"] [--json]`
+- `atool team member update <id> [--name "<Name>"] [--role lead|developer|shared-owner] [--email "<email>"] [--team "<squad>"] [--responsibilities "<summary>"] [--json]`
 - `atool team member list [--role <role>] [--team <squad>] [--json]`
 - `atool team member remove <id> [--json]`
 - `atool team contract new <id> --owner <member-id> [--kind api|service|data|event|ui|schema] [--provider <module>] [--consumer <target> ...] [--title "<title>"] [--json]`
@@ -65,8 +69,8 @@ All inspection/check commands support `--json` for deterministic consumption by 
 ### Roadmap Lifecycle & Day-2 Changes
 - `atool roadmap validate [--json]`
 - `atool roadmap render [--json]`
-- `atool roadmap next [--json]`
-- `atool roadmap add --kind <feature|fix> --title "<text>" [--objective "..."] [--phase <id>] [--phase-title "<text>"] [--phase-milestone "<text>"] [--depends-on <id>] [--criteria "..."] [--start] [--allow-parallel] [--json]`
+- `atool roadmap next [--dev <id>] [--json]`
+- `atool roadmap add --kind <feature|fix> --title "<text>" [--objective "..."] [--phase <id>] [--phase-title "<text>"] [--phase-milestone "<text>"] [--depends-on <id>] [--criteria "..."] [--owner <member-id>] [--priority critical|high|medium|low] [--coordination independent|coordinated] [--parallelizable/--no-parallelizable] [--coordination-notes "..."] [--conflict-risk "..."] [--start] [--allow-parallel] [--json]`
 - `atool roadmap start <spec-id> [--allow-parallel] [--force] [--json]`
 - `atool roadmap block <spec-id> --reason "<text>" [--json]`
 - `atool roadmap supersede <spec-id> --by <new-spec-id> [--json]`
@@ -91,7 +95,7 @@ All inspection/check commands support `--json` for deterministic consumption by 
 | `/agentic-grill` | 3 / Day-2 | Requirements Analyst | Refined & approved `project-context.md`, `FEAT-NNN`, `FIX-NNN`, or `BATCH-NNN` (+ queued roadmap items) |
 | `/agentic-db` | 4a | Database Architect | `docs/database/erd.md`, `docs/database/architecture.md` (or `not-applicable`) |
 | `/agentic-design` | 4b | Design Architect | `docs/design/design-system.md`, optional `tokens.json` (or `not-applicable`) |
-| `/agentic-roadmap` | 5 | System Planner | `docs/roadmap/roadmap.yaml`, `docs/roadmap/ROADMAP.md` |
+| `/agentic-roadmap` | 5 | System Planner | `docs/roadmap/roadmap.yaml`, `docs/roadmap/ROADMAP.md` (with Lead/Developer ownership & conflict maps in Team Mode) |
 | `/agentic-spec` | 6a | System Planner | `specs/<id>-<slug>/spec.md` |
 | `/agentic-plan` | 6b | System Planner | `specs/<id>-<slug>/plan.md`, `tasks.md` |
 | `/agentic-implement` | 6c / Day-2 | Implementation Engineer | Application source code & tests (Full-SDD `tasks.md`, Fast-Track `spec.md`, or surgical `fix.md`) |
@@ -100,4 +104,5 @@ All inspection/check commands support `--json` for deterministic consumption by 
 | `/agentic-feature` | 7 (Day-2 Intake) | Analyst / Planner | Sanitized `specs/FEAT-NNN-<slug>/spec.md` or `docs/changes/BATCH-NNN-<slug>.md` draft (zero coding) |
 | `/agentic-fix` | 7 (Day-2 Intake) | Diagnostics / Analyst | Sanitized `specs/FIX-NNN-<slug>/fix.md` or `docs/changes/BATCH-NNN-<slug>.md` draft (zero coding) |
 | `/agentic-git` | 7 (Optional Git) | Git & Release Manager | Guarded branching, AI-authored Conventional Commits, SemVer releases, conflict-safe merges & deploy prep via `atool git` |
-| `/agentic-team` | 8 (Optional Team) | Planner / Reviewer | Architectural boundaries (`architecture-map.yaml`), cross-feature contracts, conflict-free assignments, boundary audits, `BOARD.md` & integration verification via `atool team` |
+| `/agentic-assign-team` | 8 (Optional Team) | Team Coordinator | Interactively parses team members, emails, roles & responsibilities, validates conflicts, and updates `docs/team/roster.yaml` |
+| `/agentic-team` | 8 (Optional Team) | Planner / Reviewer | Presets/guidelines, architectural boundaries (`architecture-map.yaml`), cross-feature contracts, conflict-free assignments, boundary audits, `BOARD.md` & integration verification via `atool team` |

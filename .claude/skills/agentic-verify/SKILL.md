@@ -12,7 +12,9 @@ Adopt the **Verification Reviewer** role (`.agentic/core/agents/verification-rev
 
 ## Startup Gate
 1. Identify `<id>` from the argument or the active `IN PROGRESS` item in `docs/roadmap/roadmap.yaml`.
-2. Run `atool check --phase verify --spec <id> --json`. If exit code is `2`, pause and report exact findings before proceeding.
+2. Run `atool check --phase verify --spec <id> --json`.
+   - **Team Mode Authorization Gate (`workflow.mode: team`):** Run `atool team authorize spec.verify --spec <id> --json`. If exit code is `1` (unresolved identity, unassigned spec, or owned by another developer), **stop immediately** and explain why the active developer is not authorized to verify `<id>`. Also check `atool team authorize spec.complete --spec <id> --json` before calling `atool roadmap complete <id>` (when `workflow.team.lead_only_completion: true`, only a Lead Developer may finalize completion).
+   - If exit code is `2`, pause and report exact findings before proceeding.
 3. Load the active workspace documents under `specs/<id>-*/` (`spec.md` + optional `plan.md`/`tasks.md`, **or** `fix.md` for `FIX-*`).
 
 ## Three-Part Verification Gate

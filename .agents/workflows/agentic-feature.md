@@ -14,8 +14,9 @@ Adopt the **Requirements Analyst** & **System Planner** roles (`.agentic/core/ag
 1. Run both deterministic helpers immediately:
    ```bash
    atool brief --json
-   atool check --phase feature --json
+   atool check --phase feature [--spec <FEAT-ID>] --json
    ```
+   - **Team Mode Authorization Gate (`workflow.mode: team`):** Run `atool team authorize roadmap.create_feature --json` (for new feature intake) or `atool team authorize spec.draft --spec <FEAT-ID> --json` (for queued `FEAT-NNN` pickup). If either `atool team authorize` or `atool check` exits with `1` (unauthorized role, unresolved identity, unassigned spec, or owned by another developer), **stop immediately**—do not create or edit any specification or file, and clearly explain why the action is unauthorized (having codebase access does not grant feature creation or ownership authorization; only the Lead Developer may create or assign features).
    - If `atool check --phase feature --json` exits with `2` (missing/unapproved `project-context.md` or active drift on existing DB/Design/Roadmap docs), report the exact findings and confirm with the developer before proceeding.
 2. Read every existing canonical file listed in `recommended_read_order` from `atool brief --json` (`docs/context/project-context.md`, active `docs/database/`, active `docs/design/`, `docs/roadmap/roadmap.yaml`, and non-empty `.agentic/memory/` files), plus relevant existing `specs/` and affected source modules.
    - If `workflow.design.preferred_skill` is configured and the feature touches UI, load and follow that preferred design skill alongside `docs/design/design-system.md`.

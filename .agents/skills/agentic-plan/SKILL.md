@@ -15,6 +15,7 @@ Adopt the **System Planner** role (`.agentic/core/agents/system-planner.md`).
    ```bash
    atool check --phase plan --spec <spec-id> --json
    ```
+   - **Team Mode Authorization Gate (`workflow.mode: team`):** Also run `atool team authorize spec.plan --spec <spec-id> --json`. If exit code is `1` (unresolved identity, unassigned spec, or owned by another developer), **stop immediately**, do not write `plan.md` or `tasks.md`, and explain clearly why the action is unauthorized (feature access ≠ feature authorization).
    - If exit code is `2` (unapproved `spec.md`, unresolved `## Open Questions & Ambiguities`, or upstream drift), **stop**, report exact findings, and direct the developer to run `/agentic-grill <spec-id>` (or resolve drift) before planning.
 3. Inspect `specs/<spec-id>-<slug>/spec.md`, `docs/context/project-context.md`, `docs/database/architecture.md` (if enabled), `docs/design/design-system.md` & `docs/design/tokens.json` (if enabled), `.agentic/config.yaml` (check `workflow.design.preferred_skill`), `.agentic/memory/conventions.md`, and the existing repository codebase.
 

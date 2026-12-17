@@ -122,15 +122,20 @@ describe('Bilingual Content Registry, Parity Validator & Search Engine (FEAT-012
       const teamDoc = getDocPage(locale, 'team-development');
       expect(teamDoc).toBeDefined();
       const ids = teamDoc!.headings.map((h) => h.id);
+      expect(ids).toContain('team-presets');
       expect(ids).toContain('three-dev-walkthrough');
       expect(ids).toContain('walkthrough-independence');
       expect(ids).toContain('walkthrough-shared-conflict');
+      expect(ids).toContain('team-governance-and-roadmap');
+      expect(ids).toContain('assign-team-onboarding');
+      expect(ids).toContain('role-authorization');
+      expect(ids).toContain('collaborative-roadmap');
       expect(ids).toContain('implemented-vs-planned');
     }
   });
 
-  it('verifies FEAT-015 CLI reference, all 14 slash skills, troubleshooting, FAQ, and v0.1.0-v0.4.0 changelog in EN & FIL', () => {
-    const all14Skills = [
+  it('verifies CLI reference, all 15 slash skills, troubleshooting, FAQ, and v0.1.0-v0.5.0 changelog in EN & FIL', () => {
+    const all15Skills = [
       'skill-migrate',
       'skill-context',
       'skill-grill',
@@ -144,6 +149,7 @@ describe('Bilingual Content Registry, Parity Validator & Search Engine (FEAT-012
       'skill-feature',
       'skill-fix',
       'skill-git',
+      'skill-assign-team',
       'skill-team',
     ];
     for (const locale of ['en', 'fil'] as const) {
@@ -157,20 +163,21 @@ describe('Bilingual Content Registry, Parity Validator & Search Engine (FEAT-012
       const skillsDoc = getDocPage(locale, 'skills-reference');
       expect(skillsDoc).toBeDefined();
       const skillIds = skillsDoc!.headings.map((h) => h.id);
-      for (const sid of all14Skills) {
+      for (const sid of all15Skills) {
         expect(skillIds, `${locale}/skills-reference missing #${sid}`).toContain(sid);
       }
 
       const troubleDoc = getDocPage(locale, 'troubleshooting');
       expect(troubleDoc?.headings.map((h) => h.id)).toContain('installation-and-windows');
       expect(troubleDoc?.headings.map((h) => h.id)).toContain('integration-failures');
+      expect(troubleDoc?.headings.map((h) => h.id)).toContain('team-authorization-errors');
 
       const faqDoc = getDocPage(locale, 'faq');
       expect(faqDoc?.headings.length).toBeGreaterThanOrEqual(10);
 
       const changelogDoc = getDocPage(locale, 'changelog');
       const clIds = changelogDoc!.headings.map((h) => h.id);
-      for (const ver of ['v0-4-0', 'v0-3-0', 'v0-2-0', 'v0-1-0']) {
+      for (const ver of ['v0-6-0', 'v0-5-0', 'v0-4-0', 'v0-3-0', 'v0-2-0', 'v0-1-0']) {
         expect(clIds, `${locale}/changelog missing #${ver}`).toContain(ver);
       }
     }

@@ -38,7 +38,7 @@ Development mode (individual / team) [individual]: individual
 Enable Optional Git Workflow? [y/N]: n
 
 Initialized agentic-tooling workspace at campus-notes-app
-Synced 14 skills across: antigravity, claude, generic (AGENTS.md)
+Synced 15 skills across: antigravity, claude, generic (AGENTS.md)
 ```
 
 Now open the new `campus-notes-app` folder in your AI coding editor (Antigravity, Claude Code, Cursor, VS Code + Copilot, etc.) and navigate into it in your terminal:
@@ -201,4 +201,4 @@ Once your app is running, you never need to restart from Phase 2:
 
 - Understand every folder, module, and guard rail inside [Core Concepts & Architecture](doc:core-concepts).
 - Customize `.agentic/config.yaml` in [Configuration](doc:configuration).
-- Working with 2+ developers? Read the [v0.4.0 Team Development Guide](doc:team-development).
+- Working with 2+ developers? Read the [v0.6.0 Team Development Guide](doc:team-development).
