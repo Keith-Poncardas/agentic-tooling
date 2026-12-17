@@ -12,7 +12,7 @@ You can either edit `.agentic/config.yaml` directly in your editor and run `atoo
 
 ## Complete Schema & Defaults {#full-schema}
 
-Below is the exact v0.4.0 schema defined in `src/agentic_tooling/config.py`:
+Below is the exact v0.6.0 schema defined in `src/agentic_tooling/config.py`:
 
 ```yaml title=".agentic/config.yaml"
 project:
@@ -36,11 +36,17 @@ workflow:
   roadmap:
     allow_parallel_specs: false
   team:
+    preset: lite                      # lite (default) | standard | strict
     boundary_enforcement: warn        # strict | warn | off
     allow_parallel_across_owners: true
     max_active_per_developer: 1
-    require_integration_gate: true
-    auto_branch_per_feature: true
+    require_integration_gate: false   # false in lite; true in standard/strict
+    auto_branch_per_feature: false    # false in lite; true in standard/strict
+    require_architecture_map: false   # false in lite; true in standard/strict
+    require_lead: true                # require >= 1 Lead Developer in roster
+    require_email: true               # require unique valid email per member
+    lead_only_completion: false       # true in strict (Lead-only roadmap complete)
+    allow_dev_bug_draft: false        # allow Developers to draft FIX-NNN for Lead triage
   git:
     enabled: false               # Opt-in Git Workflow & Release Management
     strategy: gitflow            # gitflow (main + develop) | github-flow (main only)
@@ -83,7 +89,7 @@ commands:
 
 | Key | Default | Allowed Values & Behavior |
 |---|---|---|
-| `workflow.mode` | `individual` | `individual` (lightweight solo default, zero `docs/team/` files) or `team` (enables v0.4.0 Team Mode + dynamic `team-workflow` rule). |
+| `workflow.mode` | `individual` | `individual` (lightweight solo default, zero `docs/team/` files) or `team` (enables v0.6.0 Team Mode + dynamic `team-workflow` rule). |
 | `workflow.database.enabled` | `true` | Set `false` for database-free projects (CLI tools, libraries, static sites) so Phase 4a is marked `not-applicable`. |
 | `workflow.database.paradigm` | `auto` | `auto`, `relational`, `document`, or `hybrid`. Guides `/agentic-db`. |
 | `workflow.design.enabled` | `true` | Set `false` for UI-free backend/CLI projects so Phase 4b is marked `not-applicable`. |
@@ -93,13 +99,19 @@ commands:
 
 ### `workflow.team` (Active When `workflow.mode: team`) {#section-workflow-team}
 
-| Key | Default | Behavior |
+| Key | Default (`lite`) | Behavior |
 |---|---|---|
-| `workflow.team.boundary_enforcement` | `warn` | `strict` (exit `1` everywhere on boundary violation), `warn` (exit `2` during `dev`/`check`, strict exit `1` during `verify`/`integrate` unless `--override`), or `off`. |
+| `workflow.team.preset` | `lite` | Progressive Team Mode profile: `lite` (lightweight role-governed teams), `standard` (full v0.4.0 boundaries, architecture map & integration gate), or `strict` (strict boundaries + Lead-only completion). Setting via `atool team preset <name>` or `atool config set workflow.team.preset <name>` updates all preset-managed flags; individual flags can still be overridden. Upgraded v0.4.0 Team Mode repos infer `standard` automatically. |
+| `workflow.team.boundary_enforcement` | `warn` | `strict` (exit `1` everywhere on boundary violation; default in `strict` preset), `warn` (exit `2` during `dev`/`check`, strict exit `1` during `verify`/`integrate` unless `--override`), or `off`. |
 | `workflow.team.allow_parallel_across_owners` | `true` | Lets distinct developers run `IN PROGRESS` specs concurrently in Team Mode while preventing duplicate work. |
 | `workflow.team.max_active_per_developer` | `1` | Maximum concurrent `IN PROGRESS` feature specs assigned to a single developer (minimum `1`). |
-| `workflow.team.require_integration_gate` | `true` | Automatically routes verified Team Mode features that have dependencies, contracts, or integration points to `PENDING INTEGRATION` until `atool team integrate <spec>` passes. |
-| `workflow.team.auto_branch_per_feature` | `true` | Coordinates feature branch naming with `workflow.git` when Git workflow is also enabled. |
+| `workflow.team.require_integration_gate` | `false` (`true` in `standard`/`strict`) | Automatically routes verified Team Mode features that have dependencies, contracts, or integration points to `PENDING INTEGRATION` until `atool team integrate <spec>` passes. |
+| `workflow.team.auto_branch_per_feature` | `false` (`true` in `standard`/`strict`) | Coordinates feature branch naming with `workflow.git` when Git workflow is also enabled. |
+| `workflow.team.require_architecture_map` | `false` (`true` in `standard`/`strict`) | Controls whether `docs/team/architecture-map.yaml` is scaffolded on init and enforced during `atool check`. |
+| `workflow.team.require_lead` | `true` | Governance policy requiring at least one `lead` member in `docs/team/roster.yaml`. |
+| `workflow.team.require_email` | `true` | Governance policy requiring a unique, valid email address per roster member. |
+| `workflow.team.lead_only_completion` | `false` (`true` in `strict`) | When `true`, only a Lead Developer may run `atool roadmap complete <spec-id>`. |
+| `workflow.team.allow_dev_bug_draft` | `false` | When `true`, non-Lead Developers may draft `FIX-NNN` bug reports (`status: draft`) for Lead triage; when `false`, bug fixes are Lead-created and assigned. |
 
 ### `workflow.git` (Opt-In Git Workflow & Releases) {#section-workflow-git}
 
@@ -175,4 +187,4 @@ Your existing custom values in `.agentic/config.yaml` are **never overwritten**â
 
 ## Next Steps {#next-steps}
 
-See how all of these settings come together across solo and team projects in [Development Workflows](doc:development-workflows), [Individual Mode](doc:individual-development), and [Team Mode (v0.4.0)](doc:team-development).
+See how all of these settings come together across solo and team projects in [Development Workflows](doc:development-workflows), [Individual Mode](doc:individual-development), and [Team Mode (v0.6.0)](doc:team-development).

@@ -35,7 +35,7 @@ describe('Documentation Website Foundation & Bilingual Layout Shell (FEAT-011)',
     expect(screen.getByTestId('location-display')).toHaveTextContent('/en/introduction');
     expect(screen.getByRole('heading', { level: 1, name: /Introduction to agentic-tooling/i })).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: /v0\.4\.0 — Current release/i }),
+      screen.getByRole('link', { name: /v0\.6\.0 — Current release/i }),
     ).toHaveAttribute('href', '/en/changelog');
     expect(screen.getByRole('link', { name: /GitHub/i })).toHaveAttribute(
       'href',

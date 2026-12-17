@@ -15,6 +15,7 @@ from agentic_tooling.commands._output import console, emit_json, fail, is_intera
 from agentic_tooling.commands.init_cmd import parse_agents, scaffold_project_directories
 from agentic_tooling.config import (
     SUPPORTED_AGENTS,
+    SUPPORTED_TEAM_PRESETS,
     SUPPORTED_WORKFLOW_MODES,
     ConfigError,
     default_config,
@@ -113,6 +114,13 @@ def migrate_command(
             help="Shorthand for '--mode team' to enable multi-developer Team Mode.",
         ),
     ] = False,
+    team_preset: Annotated[
+        str | None,
+        typer.Option(
+            "--team-preset",
+            help=f"Team Mode governance preset ({' | '.join(SUPPORTED_TEAM_PRESETS)}, default: lite).",
+        ),
+    ] = None,
     no_git: Annotated[
         bool,
         typer.Option("--no-git", help="Skip Git repository initialization if not already a Git repo."),
@@ -145,6 +153,16 @@ def migrate_command(
     if team and normalized_mode == "individual":
         fail("Pass either --mode individual OR --team, not both.", as_json=as_json)
 
+    normalized_team_preset = team_preset.strip().lower() if team_preset is not None else None
+    if (
+        normalized_team_preset is not None
+        and normalized_team_preset not in SUPPORTED_TEAM_PRESETS
+    ):
+        fail(
+            f"Unsupported team preset '{team_preset}'. Supported: {', '.join(SUPPORTED_TEAM_PRESETS)}",
+            as_json=as_json,
+        )
+
     root = Path.cwd().resolve()
     paths = ProjectPaths(root=root)
     scan = scan_repository(root)
@@ -173,6 +191,7 @@ def migrate_command(
         design_enabled = False if no_design else (True if design else scan.design_recommended)
         preferred_design_skill = (design_skill or "").strip()
         workflow_mode = "team" if team else (normalized_mode or "individual")
+        resolved_team_preset = normalized_team_preset or "lite"
 
         if interactive:
             console.print(Panel.fit(f"[bold cyan]atool migrate[/bold cyan] — {root}"))
@@ -182,6 +201,12 @@ def migrate_command(
                     "Development mode",
                     choices=list(SUPPORTED_WORKFLOW_MODES),
                     default="individual",
+                )
+            if workflow_mode == "team" and normalized_team_preset is None:
+                resolved_team_preset = Prompt.ask(
+                    "Team workflow preset",
+                    choices=list(SUPPORTED_TEAM_PRESETS),
+                    default="lite",
                 )
             if selected_agents is None:
                 default_agents = ",".join(scan.recommended_agents)
@@ -220,6 +245,7 @@ def migrate_command(
                 design_framework=scan.design_framework if design_enabled else "auto",
                 git_workflow_enabled=git_workflow,
                 workflow_mode=workflow_mode,
+                team_preset=resolved_team_preset,
                 commands=scan.detected_commands,
             )
             config = save_config(paths.config_file, config)
@@ -228,7 +254,7 @@ def migrate_command(
 
         scaffold_project_directories(paths)
         if config["workflow"]["mode"] == "team":
-            ensure_team_workspace(paths, seed_from_git=False)
+            ensure_team_workspace(paths, seed_from_git=False, config=config)
         core_hashes = install_core_assets(paths, overwrite=True)
         manifest = load_manifest(paths)
         manifest["core_files"] = core_hashes
@@ -267,11 +293,13 @@ def migrate_command(
         "status": "ok",
         "mode": "migrate",
         "workflow_mode": config["workflow"]["mode"],
+        "team_preset": config["workflow"]["team"]["preset"],
         "initialized_now": initialized_now,
         "git": git_status,
         "config": {
             "project_name": config["project"]["name"],
             "workflow_mode": config["workflow"]["mode"],
+            "team_preset": config["workflow"]["team"]["preset"],
             "enabled_agents": config["agents"]["enabled"],
             "database_enabled": config["workflow"]["database"]["enabled"],
             "database_paradigm": config["workflow"]["database"]["paradigm"],

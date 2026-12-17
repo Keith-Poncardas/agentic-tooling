@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting Guide
-description: Step-by-step solutions for every common agentic-tooling (atool v0.4.0) issue—installation, Windows PowerShell quirks, PATH, config, AI agent adapters, drift & ambiguity gates, Team Mode boundaries, Git conflicts, and integration failures.
+description: Step-by-step solutions for every common agentic-tooling (atool v0.6.0) issue—installation, Windows PowerShell quirks, PATH, config, AI agent adapters, drift & ambiguity gates, Team Mode authorization & boundaries, Git conflicts, and integration failures.
 keywords: [troubleshooting, errors, windows, powershell, os error 4551, command not found, upstream_drift, exit code 2, team mode, git merge conflict, integration.md]
 ---
 
@@ -191,3 +191,18 @@ Every issue below follows the same four-part format so you can diagnose and conf
   3. Fix any contract drift (`atool check --phase verify --spec <id>`) and confirm `atool verify <id>` exits `0`.
   4. Re-run `atool team integrate <id>`.
 - **Verification Steps:** Run `atool team board` and confirm the feature displays `Integration Completed` (`INTEGRATION COMPLETED`) and `docs/team/BOARD.md` refreshed cleanly.
+
+## 12. Team Mode Authorization & Role Blocks (`exit 1`) {#team-authorization-errors}
+
+- **Symptoms:**
+  - Mutating commands (`atool roadmap add|start|complete`, `atool approve`, `atool team assign|preset|member`) fail with `exit 1` (`identity_unresolved`, `missing_lead`, `spec_unassigned`, `spec_owned_by_other`, `lead_only_action`, `lead_only_completion`, or `force_requires_lead`).
+  - `atool roadmap validate` fails because a spec's `owner` is not registered in `docs/team/roster.yaml`.
+- **Possible Causes:**
+  1. Neither `ATOOL_DEVELOPER` nor `git config user.email` matches an entry in `docs/team/roster.yaml` (`--dev` only works on read-only views).
+  2. A Developer attempted a Lead-only action (creating features, approving artifacts, changing presets/roster, or using `--force`) or tried to work on an unassigned / peer-owned spec.
+  3. `workflow.team.lead_only_completion: true` (`strict` preset) requires a Lead to finalize completion/integration.
+- **Step-by-Step Solutions:**
+  1. Configure your Git email (`git config user.email "you@company.dev"`) or set `ATOOL_DEVELOPER`, then verify with `atool team whoami` and `atool team validate-roster`.
+  2. Inspect your authorized work queue with `atool roadmap next` and `atool team my-work`.
+  3. Ask a Lead Developer to assign the spec (`atool team assign <SPEC-ID> --owner <your-id>`) or finalize completion when `lead_only_completion: true`.
+- **Verification Steps:** Run `atool team authorize spec.implement --spec <SPEC-ID> --json` and confirm `allowed: true` (`exit 0`).

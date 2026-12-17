@@ -1,7 +1,7 @@
 ---
 title: Changelog & Version History
-description: Complete version history of agentic-tooling (atool) from v0.1.0 to v0.4.0—what changed, what was added, and how existing users upgrade safely without breaking projects.
-keywords: [changelog, version history, v0.4.0, v0.3.0, v0.2.0, v0.1.0, upgrade, migration, release notes]
+description: Complete version history of agentic-tooling (atool) from v0.1.0 to v0.6.0—what changed, what was added, and how existing users upgrade safely without breaking projects.
+keywords: [changelog, version history, v0.6.0, v0.5.0, v0.4.0, v0.3.0, v0.2.0, v0.1.0, upgrade, migration, release notes]
 ---
 
 ## Upgrading Existing Projects Safely {#upgrading}
@@ -18,12 +18,49 @@ atool upgrade
 ---output---
 Upgrade complete: 6 updated, 1 added, 0 removed, 22 unchanged, 0 conflict(s).
 Config defaults added to .agentic/config.yaml: workflow.mode, workflow.team.*
-Synced 14 skills across generic, antigravity, claude.
+Synced 15 skills across generic, antigravity, claude.
 ```
 
-:::note Zero Breaking Changes for Solo Users in v0.4.0
-Upgrading to `v0.4.0` adds `workflow.mode: individual` and `workflow.team.*` defaults non-destructively to `.agentic/config.yaml`. Existing solo projects keep **zero `docs/team/` files** and **zero extra adapter rules** unless you explicitly opt in via `atool team init` or `atool team mode team`.
+:::note Zero Breaking Changes for Existing Projects in v0.6.0
+Upgrading via `atool upgrade` non-destructively adds `workflow.team.preset` and governance defaults to `.agentic/config.yaml`. Existing solo projects keep **zero `docs/team/` files** and **zero extra adapter rules**, while upgraded v0.4.0/v0.5.0 Team Mode repositories automatically preserve `standard` preset settings without overwriting any saved flags.
 :::
+
+---
+
+## v0.6.0 — Team-Based Agentic Workflow, Role Governance & Collaborative Roadmaps (2026-12-17) {#v0-6-0}
+
+**Highlight:** Delivers the complete **Team-Based Agentic Development Workflow** (`FEAT-017`–`FEAT-021`): progressive presets (`lite` | `standard` | `strict`), interactive `/agentic-assign-team` onboarding, deterministic Lead vs. Developer feature authorization across CLI and all SDD skills, and collaborative Team-Oriented Roadmaps with role-filtered actionable views.
+
+### Added {#v0-6-0-added}
+- **Team Workflow Presets, Governance Policy Config & Dynamic Enforcement Rules (`FEAT-017`):**
+  - Added `workflow.team.preset` (`lite` default for new teams | `standard` | `strict`) and governance flags (`require_architecture_map`, `require_lead`, `require_email`, `lead_only_completion`, `allow_dev_bug_draft`) with per-key override precedence and non-destructive `atool upgrade` migration (inferring `standard` for upgraded v0.4.0 Team Mode repos).
+  - Added `atool team preset <lite|standard|strict>`, `--preset` on `atool team init`, and `--team-preset` on `atool init` and `atool migrate`.
+  - Added optional human-editable `docs/team/guidelines.md` (auto-scaffolded non-destructively in Team Mode and included in `atool brief` `recommended_read_order`) while skipping empty `architecture-map.yaml` boilerplate under `lite` preset.
+  - Upgraded the dynamic `team-workflow` rule compiled across all 6 AI adapters to encode the active preset, **Feature Access != Feature Authorization**, Lead Developer vs. Developer authority rules, conditional architecture/integration clauses, and inline `docs/team/guidelines.md` content.
+- **Interactive `/agentic-assign-team` Skill & Strict Roster Validation (`FEAT-018`):**
+  - Shipped the 15th built-in core skill `/agentic-assign-team` (compiled across all 6 adapters including Antigravity `.agents/workflows/agentic-assign-team.md`) with interactive ambiguity clarification, preview confirmation, and Lead-gated edits after bootstrap.
+  - Upgraded `docs/team/roster.yaml` validation with required format-validated unique emails, `responsibilities` per member, `>= 1` Lead Developer enforcement, deterministic member ID auto-derivation, `atool team member update`, and `atool team validate-roster`.
+- **Deterministic Role-Based Feature Authorization & Lead Authority Guards (`FEAT-019`):**
+  - Added zero-LLM `team_auth.py` engine and read-only `atool team authorize <action> [--spec <id>] [--dev <id>] [--json]` command separating codebase access from feature authorization.
+  - Enforced fail-closed identity (`exit 1`) on all Team Mode mutations (`ATOOL_DEVELOPER` / `git config user.email` strictly; `--dev` restricted to read-only inspection views) and zero `--force` bypass for non-Lead developers.
+  - Wired deterministic authorization gates into `atool team`, `atool roadmap`, `atool check`, `atool approve`, `atool brief --json`, and all 7 operational SDD skills (`/agentic-feature`, `/agentic-fix`, `/agentic-spec`, `/agentic-plan`, `/agentic-implement`, `/agentic-verify`, `/agentic-team`).
+- **Team-Oriented Roadmap Engine, Collaborative Metadata & Role-Filtered Views (`FEAT-020`):**
+  - Added optional `owner`, `priority` (`critical|high|medium|low`), `coordination` (`independent|coordinated`), `parallelizable`, `coordination_notes`, and `conflict_risks` fields to `docs/roadmap/roadmap.yaml` and `atool roadmap add`, synchronized deterministically with isolated `docs/team/features/<spec-id>.yaml`.
+  - Upgraded `atool roadmap render` in Team Mode to produce Lead Developer responsibilities, per-Developer assignment tables, unassigned backlog, and explicit + auto-detected concurrent conflict risks while keeping Individual Mode `ROADMAP.md` free of team noise.
+  - Made `atool roadmap next [--dev <id>]`, `atool team my-work`, `atool brief --json`, and `/agentic-roadmap` role- and authorization-aware so Developers see strictly their assigned actionable tasks while Leads see full team distribution.
+- **Multi-Developer E2E Verification & Full Bilingual Docs Sync (`FEAT-021`):**
+  - Added `tests/test_team_governance_e2e.py` covering `1 Lead + 2 Developers` end-to-end workflows, `git config user.email` resolution, opt-in `allow_dev_bug_draft`, and Individual Mode zero-regression, plus complete `README.md`, `docs/`, and EN/FIL website synchronization.
+
+---
+
+## v0.5.0 — Official Bilingual Docs Website & Executive README (2026-12-15) {#v0-5-0}
+
+**Highlight:** Launches the official English + Filipino (Tagalog) documentation website (`website/`) and redesigns root `README.md` into a polished executive docs hub.
+
+### Added {#v0-5-0-added}
+- **Official Bilingual Documentation Website & Executive README (`FEAT-011`–`FEAT-016`, `FIX-002`):**
+  - Added standalone React + Vite + TypeScript + Tailwind CSS v4 documentation SPA under `website/` (excluded from Python wheels) with `/en/*` and `/fil/*` routing, instant `Ctrl+K` bilingual search, Light/Dark themes, Mermaid diagrams, and Vercel SPA config.
+  - Redesigned root `README.md` into a scannable executive docs summary & hub with automated link validation.
 
 ---
 

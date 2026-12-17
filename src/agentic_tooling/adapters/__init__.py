@@ -56,7 +56,7 @@ def sync_all_adapters(paths: ProjectPaths, config: dict[str, Any]) -> SyncReport
     assets = load_merged_assets(paths)
     _inject_dynamic_design_rule(assets, config)
     _inject_dynamic_git_workflow_rule(assets, config)
-    _inject_dynamic_team_workflow_rule(assets, config)
+    _inject_dynamic_team_workflow_rule(assets, config, paths)
     enabled = ["generic", *config.get("agents", {}).get("enabled", [])]
 
     report = SyncReport(
@@ -176,7 +176,11 @@ def _inject_dynamic_git_workflow_rule(assets: AssetBundle, config: dict[str, Any
     )
 
 
-def _inject_dynamic_team_workflow_rule(assets: AssetBundle, config: dict[str, Any]) -> None:
+def _inject_dynamic_team_workflow_rule(
+    assets: AssetBundle,
+    config: dict[str, Any],
+    paths: ProjectPaths | None = None,
+) -> None:
     """Synthesize a `team-workflow` rule across all enabled adapters when `workflow.mode` is `team`."""
     workflow_cfg = config.get("workflow", {})
     mode = str(workflow_cfg.get("mode", "individual") or "individual").strip().lower()
@@ -186,27 +190,114 @@ def _inject_dynamic_team_workflow_rule(assets: AssetBundle, config: dict[str, An
         return
 
     team_cfg = workflow_cfg.get("team", {})
+    preset = str(team_cfg.get("preset", "lite") or "lite").strip().lower()
     enforcement = str(team_cfg.get("boundary_enforcement", "warn") or "warn").strip()
     parallel_across = bool(team_cfg.get("allow_parallel_across_owners", True))
     max_per_dev = int(team_cfg.get("max_active_per_developer", 1) or 1)
-    integration_gate = bool(team_cfg.get("require_integration_gate", True))
-    auto_branch = bool(team_cfg.get("auto_branch_per_feature", True))
+    integration_gate = bool(team_cfg.get("require_integration_gate", False))
+    auto_branch = bool(team_cfg.get("auto_branch_per_feature", False))
+    require_arch_map = bool(team_cfg.get("require_architecture_map", False))
+    require_lead = bool(team_cfg.get("require_lead", True))
+    require_email = bool(team_cfg.get("require_email", True))
+    lead_only_completion = bool(team_cfg.get("lead_only_completion", False))
+    allow_dev_bug_draft = bool(team_cfg.get("allow_dev_bug_draft", False))
 
-    body = (
-        "# Optional Multi-Developer & Team Mode Rules\n\n"
-        f"- **Development Mode:** `team` (boundary enforcement: `{enforcement}`, parallel across distinct owners: `{parallel_across}`, max active per developer: `{max_per_dev}`, integration gate: `{integration_gate}`, auto-branch with Git workflow: `{auto_branch}`)\n"
-        "- **Canonical Team Artifacts:** `docs/team/roster.yaml`, `docs/team/architecture-map.yaml`, `docs/team/contracts/<id>.md`, isolated `docs/team/features/<spec-id>.yaml`, and generated `docs/team/BOARD.md`\n\n"
-        "## Mandatory Multi-Developer Safeguards\n"
-        "1. **Architecture & Boundaries Before Coding:** Establish disjoint module ownership, file/directory globs, shared resources, and DB schema/migration boundaries in `docs/team/architecture-map.yaml` and validate with `atool team validate --json` + `atool approve architecture-map` before distributing tasks.\n"
-        "2. **Contract-First Dependencies:** Define cross-feature API/service/data/event/DB contracts in `docs/team/contracts/<id>.md`, resolve all open questions, and lock with `atool approve contract <id>` before dependent features start in parallel (`atool team deps <spec-id> --json`).\n"
-        "3. **Respect Ownership & Read-Only Shared Primitives:** Keep edits strictly within your spec's `owned_paths` (`docs/team/features/<spec-id>.yaml`). Never modify another developer's module/migrations or a `shared_resources` path unless you are its designated `shared-owner`/`lead` or implementing its `foundation_spec`.\n"
-        "4. **Run Boundary & Drift Checks:** Run `atool team check <spec-id> --json` during implementation (`--context dev`) and before verification/integration (`--context verify` / `--context integrate`), and re-check `atool check` if upstream contracts change.\n"
-        "5. **Explicit Integration Verification Gate:** Features with dependencies, contracts, or integration points transition to `PENDING INTEGRATION` after `/agentic-verify`. Complete `specs/<id>/integration.md` (contract compatibility + cross-feature tests), pass `atool verify`, and obtain explicit confirmation before running `atool team integrate <id>` (`INTEGRATION COMPLETED`).\n"
-        "6. **Stay Synced via Developer Views:** Use `atool team my-work`, `atool team board`, and `/agentic-team` to track assignments, available shared components, and blocking dependencies."
+    completion_rule = (
+        "Only a Lead Developer may run `atool roadmap complete <spec-id>` (`lead_only_completion: true`)."
+        if lead_only_completion
+        else "Developers may run `atool roadmap complete <spec-id>` only on their own verified assigned specs (`lead_only_completion: false`)."
     )
+    bug_fix_rule = (
+        "Developers may draft bug reports (`/agentic-fix` in `status: draft`) for Lead triage (`allow_dev_bug_draft: true`), but only the Lead assigns fixes."
+        if allow_dev_bug_draft
+        else "Bug fixes (`/agentic-fix` / `FIX-NNN`) are created and assigned by the Lead Developer (`allow_dev_bug_draft: false`)."
+    )
+
+    artifacts_list = (
+        "`docs/team/roster.yaml`, `docs/team/guidelines.md`, `docs/team/architecture-map.yaml`, "
+        "`docs/team/contracts/<id>.md`, isolated `docs/team/features/<spec-id>.yaml`, and generated `docs/team/BOARD.md`"
+        if require_arch_map
+        else "`docs/team/roster.yaml`, `docs/team/guidelines.md`, isolated `docs/team/features/<spec-id>.yaml`, and generated `docs/team/BOARD.md`"
+    )
+
+    safeguards: list[str] = [
+        (
+            "1. **Feature Access != Feature Authorization (Hard Rule):** Every developer may have read access "
+            "to the full repository and `specs/`, but access does NOT grant permission to work on every feature. "
+            "Always verify active developer identity (`git config user.email` or `ATOOL_DEVELOPER`; `--dev` is read-only) "
+            "and assignment authorization before creating features, drafting/modifying specs, claiming tasks, or writing code. "
+            "If an action is unauthorized for the developer's role or assignment, **STOP immediately** and explain the exact policy violation."
+        ),
+        (
+            "2. **Lead Developer Authority vs. Developer Scope:**\n"
+            "   - **Lead Developer (`lead`):** Full authority over Team Mode config, roster (`/agentic-assign-team`), "
+            "roadmap and feature creation, spec ownership assignment/reassignment (`atool team assign|unassign`), "
+            "and project-wide canonical approvals (`project-context`, `database`, `design`, `roadmap`, `architecture-map`, `contract`, `batch`).\n"
+            "   - **Developer (`developer` / `shared-owner`):** Authorized **only** on specs explicitly assigned to them "
+            "(`/agentic-spec`, `/agentic-plan`, `/agentic-implement`, `/agentic-verify`, `atool roadmap block`). "
+            "Strictly forbidden from creating new features, claiming unassigned tasks, modifying other developers' features or specs, "
+            "or bypassing Lead authorization (zero `--force` bypass for non-Lead developers).\n"
+            f"   - **Completion Policy:** {completion_rule}\n"
+            f"   - **Bug Fix Policy:** {bug_fix_rule}"
+        ),
+        (
+            "3. **Respect Ownership Boundaries & Run Boundary Checks:** Keep edits strictly within your assigned spec's "
+            "`owned_paths` (`docs/team/features/<spec-id>.yaml`). Never modify another developer's module/migrations or a read-only "
+            "`shared_resources` path unless you are its designated `shared-owner`/`lead` or implementing its `foundation_spec`. "
+            "Run `atool team check <spec-id> --json` during implementation (`--context dev`) and before verification (`--context verify`)."
+        ),
+    ]
+
+    next_num = 4
+    if require_arch_map:
+        safeguards.append(
+            f"{next_num}. **Architecture Map & Contract-First Dependencies:** Establish disjoint module ownership, "
+            "file/directory globs, shared resources, and DB schema/migration boundaries in `docs/team/architecture-map.yaml`, "
+            "validate with `atool team validate --json` + `atool approve architecture-map`, and lock cross-feature contracts "
+            "(`docs/team/contracts/<id>.md` → `atool approve contract <id>`) before dependent specs start in parallel (`atool team deps <spec-id> --json`)."
+        )
+        next_num += 1
+    if integration_gate:
+        safeguards.append(
+            f"{next_num}. **Explicit Integration Verification Gate:** Features with dependencies, contracts, or integration points "
+            "transition to `PENDING INTEGRATION` after `/agentic-verify`. Complete `specs/<id>/integration.md` (contract compatibility "
+            "+ cross-feature tests), pass `atool verify`, and obtain explicit confirmation before running `atool team integrate <id>` (`INTEGRATION COMPLETED`)."
+        )
+        next_num += 1
+
+    safeguards.append(
+        f"{next_num}. **Stay Synced via Role-Aware Views:** Use `atool team my-work`, `atool team board`, `atool roadmap next`, "
+        "`/agentic-assign-team`, and `/agentic-team` to track authorized assignments, dependencies, and potential conflict zones."
+    )
+
+    body_parts: list[str] = [
+        "# Team-Based Agentic Workflow & Role Governance Rules\n\n"
+        f"- **Development Mode:** `team` (preset: `{preset}`, boundary enforcement: `{enforcement}`, "
+        f"parallel across distinct owners: `{parallel_across}`, max active per developer: `{max_per_dev}`, "
+        f"architecture map required: `{require_arch_map}`, integration gate: `{integration_gate}`, "
+        f"auto-branch with Git workflow: `{auto_branch}`)\n"
+        f"- **Governance Policy:** `require_lead: {require_lead}`, `require_email: {require_email}`, "
+        f"`lead_only_completion: {lead_only_completion}`, `allow_dev_bug_draft: {allow_dev_bug_draft}`\n"
+        f"- **Canonical Team Artifacts:** {artifacts_list}\n\n"
+        "## Mandatory Team Governance & Safeguards\n"
+        + "\n".join(safeguards)
+    ]
+
+    if paths is not None:
+        from agentic_tooling.team import read_team_guidelines
+
+        guidelines = read_team_guidelines(paths)
+        if guidelines:
+            normalized_guidelines = guidelines.replace("\r\n", "\n").strip()
+            body_parts.append(
+                "\n\n## Team Collaboration Guidelines (`docs/team/guidelines.md`)\n\n"
+                + normalized_guidelines
+            )
+
+    body = "".join(body_parts)
     assets.rules["team-workflow"] = CanonicalAsset(
         name="team-workflow",
-        description=f"Enforce Team Mode architectural boundaries ({enforcement}), contract-first dependencies, shared-resource governance, and integration gates.",
+        description=f"Enforce Team Mode ({preset} preset, {enforcement} boundaries), Lead vs Developer role authorization, and team collaboration guidelines.",
         body=body,
         metadata={"name": "team-workflow", "always_apply": True},
         source_layer="generated",

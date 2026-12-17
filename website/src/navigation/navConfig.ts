@@ -52,7 +52,7 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         slug: 'team-development',
         title: { en: 'Team Development', fil: 'Team Mode (Pangkat)' },
-        badge: { en: 'v0.4.0', fil: 'v0.4.0' },
+        badge: { en: 'v0.6.0', fil: 'v0.6.0' },
       },
     ],
   },

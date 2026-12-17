@@ -1,14 +1,14 @@
 ---
 title: Reference ng Slash Skills
-description: Kumpletong gabay sa lahat ng 14 na built-in /agentic-* slash skills sa agentic-tooling v0.4.0—phases, roles, startup gates, hard boundaries, arguments, outputs, at cross-IDE invocation.
-keywords: [slash skills, skills reference, agentic-context, agentic-grill, agentic-db, agentic-design, agentic-roadmap, agentic-spec, agentic-plan, agentic-implement, agentic-verify, agentic-migrate, agentic-feature, agentic-fix, agentic-git, agentic-team]
+description: Kumpletong gabay sa lahat ng 15 na built-in /agentic-* slash skills sa agentic-tooling v0.6.0—phases, roles, startup gates, Team Mode authorization checks, hard boundaries, arguments, outputs, at cross-IDE invocation.
+keywords: [slash skills, skills reference, agentic-context, agentic-grill, agentic-db, agentic-design, agentic-roadmap, agentic-spec, agentic-plan, agentic-implement, agentic-verify, agentic-migrate, agentic-feature, agentic-fix, agentic-git, agentic-assign-team, agentic-team]
 ---
 
 ## Paano Gumagana ang Slash Skills sa Iba't Ibang AI Editor {#overview}
 
 Habang ang mga `atool` CLI command ay tumatakbo nang lokal sa terminal (zero LLM calls), ang **slash skills** (`/agentic-*`) ay structured playbooks na tinatawag mo sa loob ng **AI coding agent chat**.
 
-Tuwing nagpapatakbo ka ng `atool init`, `atool migrate`, o `atool sync`, lahat ng **14 na bundled core skills** (plus custom skills sa `.agentic/custom/skills/`) ay awtomatikong kino-compile sa eksaktong format ng AI editor mo:
+Tuwing nagpapatakbo ka ng `atool init`, `atool migrate`, o `atool sync`, lahat ng **15 na bundled core skills** (plus custom skills sa `.agentic/custom/skills/`) ay awtomatikong kino-compile sa eksaktong format ng AI editor mo:
 
 | AI Editor / Agent | Paano Tatawagin ang Skill | Generated Source File |
 |---|---|---|
@@ -19,7 +19,7 @@ Tuwing nagpapatakbo ka ng `atool init`, `atool migrate`, o `atool sync`, lahat n
 | **Gemini CLI** | I-type ang `/agentic-<name>` sa Gemini CLI | `.gemini/commands/agentic-<name>.toml` |
 | **Generic / Ibang Agents** | Ipasunod ang `AGENTS.md` + `.agentic/core/skills/<name>/SKILL.md` | `AGENTS.md` |
 
-## Kumpletong Listahan ng 14 na Bundled Skills {#skill-catalog}
+## Kumpletong Listahan ng 15 na Bundled Skills {#skill-catalog}
 
 | Skill | Phase | Agent Role(s) | Hard Boundary / Key Gate |
 |---|---|---|---|
@@ -28,15 +28,16 @@ Tuwing nagpapatakbo ka ng `atool init`, `atool migrate`, o `atool sync`, lahat n
 | `/agentic-grill` | `3` | Requirements Analyst | **Zero source-code edits;** nililinaw ang lahat ng `- [ ]` open questions bago ang `atool approve` |
 | `/agentic-db` | `4` | Database Architect | Kailangan ng approved `project-context.md` (`atool check --phase db`) |
 | `/agentic-design` | `4` | Design Architect | Gumagamit ng `docs/design/references/` + `preferred_skill`; kailangan ng approved context |
-| `/agentic-roadmap` | `5` | System Planner | Nagva-validate ng DAG acyclicity (`atool roadmap validate`); nire-render ang `ROADMAP.md` |
-| `/agentic-spec` | `6` | System Planner | Pinipili ang susunod na eligible spec (`atool roadmap next`) at nagda-draft ng `spec.md` |
-| `/agentic-plan` | `6` | System Planner | Kailangan ng approved `spec.md`; gumagawa ng `plan.md` + `tasks.md` |
-| `/agentic-implement` | `6` | Implementation Engineer | Kailangan ng approved `spec.md` / `fix.md` (`exit_code: 0`); **hindi nagmamarka ng `IMPLEMENTED`** |
-| `/agentic-verify` | `6` | Verification Reviewer | Nag-o-audit ng criteria + `atool verify`; nagtatatak ng `IMPLEMENTED` pagkatapos lang ng sign-off |
-| `/agentic-feature` | `7` | Requirements Analyst + System Planner | **Sanitize at Draft Lang (zero coding);** nagda-draft ng `FEAT-NNN` o `BATCH-NNN` |
-| `/agentic-fix` | `7` | Implementation Engineer (read-only) + Analyst | **Diagnose at Draft Lang (zero coding);** lumulusot ang `FIX-NNN` sa sequential lock |
+| `/agentic-roadmap` | `5` | System Planner | Lead-gated sa Team Mode; nagva-validate ng DAG at owners (`atool roadmap validate`); collaborative `ROADMAP.md` |
+| `/agentic-spec` | `6` | System Planner | Team Mode authz-gated (`spec.draft`); pinipili ang susunod na authorized spec (`atool roadmap next`) |
+| `/agentic-plan` | `6` | System Planner | Kailangan ng approved `spec.md` + Team Mode ownership (`spec.plan`); gumagawa ng `plan.md` + `tasks.md` |
+| `/agentic-implement` | `6` | Implementation Engineer | Kailangan ng approved `spec.md` / `fix.md` + Team Mode ownership (`spec.implement`); **hindi nagmamarka ng `IMPLEMENTED`** |
+| `/agentic-verify` | `6` | Verification Reviewer | Team Mode authz-gated (`spec.verify` / `spec.complete`); `atool verify`; `IMPLEMENTED` pagkatapos lang ng sign-off |
+| `/agentic-feature` | `7` | Requirements Analyst + System Planner | **Sanitize at Draft Lang (zero coding);** Lead-gated sa bagong features sa Team Mode; `FEAT-NNN` o `BATCH-NNN` |
+| `/agentic-fix` | `7` | Implementation Engineer (read-only) + Analyst | **Diagnose at Draft Lang (zero coding);** Lead-gated by default (o draft-only kung `allow_dev_bug_draft: true`) |
 | `/agentic-git` | `7` | Git Release Operator | Nagpapatakbo ng `atool git status` preflight; Conventional Commits at `--confirm-prod` |
-| `/agentic-team` | `8` | System Planner + Verification Reviewer | Namamahala ng v0.4.0 Team Mode boundaries, contracts, guards at integration gate |
+| `/agentic-assign-team` | `8` | Team Coordinator | Interactive na paglilinaw ng members, unique emails, roles at responsibilities; Lead-gated pagkatapos ng bootstrap |
+| `/agentic-team` | `8` | System Planner + Verification Reviewer | Namamahala ng Team Mode presets, guidelines, boundaries, contracts, assignments, guards at integration gate |
 
 ---
 
@@ -67,8 +68,8 @@ Tuwing nagpapatakbo ka ng `atool init`, `atool migrate`, o `atool sync`, lahat n
 
 ### `/agentic-roadmap` *(Phase 5 — Development Roadmap)* {#skill-roadmap}
 - **Argument hint:** `[optional re-plan note]`
-- **Startup gate:** `atool check --phase roadmap --json`
-- **Ginagawa nito:** Hinahati ang approved project context (+ DB/Design) sa dependency-ordered phases at specifications sa `docs/roadmap/roadmap.yaml`, nagva-validate ng DAG acyclicity (`atool roadmap validate`), at nire-render ang `docs/roadmap/ROADMAP.md`.
+- **Startup gate:** `atool check --phase roadmap --json` (at `atool team authorize approve.project --json` sa Team Mode—Lead Developer lang)
+- **Ginagawa nito:** Hinahati ang approved project context (+ DB/Design) sa dependency-ordered phases at specifications sa `docs/roadmap/roadmap.yaml`, nagva-validate ng DAG acyclicity (`atool roadmap validate`), at nire-render ang `docs/roadmap/ROADMAP.md`. Sa Team Mode, hinahati nito ang Lead vs. per-Developer ownership, priorities, independent vs. coordinated tracks, at concurrent conflict risks para maiwasan ang banggaan.
 
 ---
 
@@ -108,6 +109,11 @@ Tuwing nagpapatakbo ka ng `atool init`, `atool migrate`, o `atool sync`, lahat n
 - **Argument hint:** `[start|commit|merge|release|push|deploy-prep|status] [details]`
 - **Ginagawa nito:** Nagpapatakbo muna ng `atool git status --json` preflight, pinoprotektahan ang `main`, tumutulong magsulat ng Conventional Commits gamit ang `atool git commit`, nagpapatakbo ng verified merges/SemVer releases na may `--confirm-prod`, gumagana nang maayos sa local-only repos, at hindi nag-o-auto-deploy.
 
-### `/agentic-team` *(Phase 8 — v0.4.0 Multi-Developer Team Mode)* {#skill-team}
-- **Argument hint:** `[setup|architect|contract|assign|deps|check|board|my-work|integrate] [details]`
-- **Ginagawa nito:** Namamahala ng buong Team Mode lifecycle—`atool team init`, roster management, disjoint module/shared/DB boundaries sa `docs/team/architecture-map.yaml`, `docs/team/contracts/<id>.md`, `atool team assign` at `deps`, `atool team check`, `atool team board` / `my-work`, at `specs/<id>/integration.md` + `atool team integrate <id>`.
+### `/agentic-assign-team` *(Phase 8 — Interactive na Pag-assign ng Team)* {#skill-assign-team}
+- **Argument hint:** `[natural-language na listahan ng team members, roles, emails, at responsibilities]`
+- **Startup gate:** `atool team status --json` at `atool team validate-roster --json` (Lead-gated kapag may `>= 1` Lead Developer na; bukas sa bootstrap kung 0 Lead pa)
+- **Ginagawa nito:** Binabasa ang natural-language na utos (pangalan, unique valid emails, roles `lead | developer | shared-owner`, at responsibilities), awtomatikong bumubuo ng malinis na member IDs, nagtatanong ng follow-up kapag may kulang o malabo, nagpapakita ng preview table bago kumpirmahin, at isinusulat sa `docs/team/roster.yaml` gamit ang `atool team member add|update` at `atool team validate-roster`.
+
+### `/agentic-team` *(Phase 8 — Multi-Developer Team Mode)* {#skill-team}
+- **Argument hint:** `[setup|preset|architect|contract|assign|deps|check|board|my-work|integrate] [details]`
+- **Ginagawa nito:** Namamahala ng buong Team Mode lifecycle—`atool team init --preset <lite|standard|strict>`, presets at `docs/team/guidelines.md`, disjoint module/shared/DB boundaries sa `docs/team/architecture-map.yaml`, `docs/team/contracts/<id>.md`, Lead-gated na `atool team assign` at `deps`, `atool team authorize` at `atool team check`, `atool team board` / `my-work`, at `specs/<id>/integration.md` + `atool team integrate <id>`.

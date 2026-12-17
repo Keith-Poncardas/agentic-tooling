@@ -1,14 +1,14 @@
 ---
 title: Slash Skills Reference
-description: Complete guide to all 14 built-in /agentic-* slash skills in agentic-tooling v0.4.0—phases, roles, startup gates, hard boundaries, arguments, outputs, and cross-IDE invocation.
-keywords: [slash skills, skills reference, agentic-context, agentic-grill, agentic-db, agentic-design, agentic-roadmap, agentic-spec, agentic-plan, agentic-implement, agentic-verify, agentic-migrate, agentic-feature, agentic-fix, agentic-git, agentic-team]
+description: Complete guide to all 15 built-in /agentic-* slash skills in agentic-tooling v0.6.0—phases, roles, startup gates, Team Mode authorization checks, hard boundaries, arguments, outputs, and cross-IDE invocation.
+keywords: [slash skills, skills reference, agentic-context, agentic-grill, agentic-db, agentic-design, agentic-roadmap, agentic-spec, agentic-plan, agentic-implement, agentic-verify, agentic-migrate, agentic-feature, agentic-fix, agentic-git, agentic-assign-team, agentic-team]
 ---
 
 ## How Slash Skills Work Across AI Editors {#overview}
 
 While `atool` CLI commands run deterministically in your terminal (zero LLM calls), **slash skills** (`/agentic-*`) are structured playbooks you invoke inside your **AI coding agent chat**.
 
-When you run `atool init`, `atool migrate`, or `atool sync`, all **14 bundled core skills** (plus any custom skills in `.agentic/custom/skills/`) are compiled into the exact format your AI editor expects:
+When you run `atool init`, `atool migrate`, or `atool sync`, all **15 bundled core skills** (plus any custom skills in `.agentic/custom/skills/`) are compiled into the exact format your AI editor expects:
 
 | AI Editor / Agent | How You Invoke a Skill | Generated Source File |
 |---|---|---|
@@ -19,7 +19,7 @@ When you run `atool init`, `atool migrate`, or `atool sync`, all **14 bundled co
 | **Gemini CLI** | Type `/agentic-<name>` in Gemini CLI | `.gemini/commands/agentic-<name>.toml` |
 | **Generic / Other Agents** | Ask agent to follow `AGENTS.md` + `.agentic/core/skills/<name>/SKILL.md` | `AGENTS.md` |
 
-## Complete Catalog of All 14 Bundled Skills {#skill-catalog}
+## Complete Catalog of All 15 Bundled Skills {#skill-catalog}
 
 | Skill | Phase | Agent Role(s) | Hard Boundary / Key Gate |
 |---|---|---|---|
@@ -28,15 +28,16 @@ When you run `atool init`, `atool migrate`, or `atool sync`, all **14 bundled co
 | `/agentic-grill` | `3` | Requirements Analyst | **Zero source-code edits;** clears all `- [ ]` open questions before `atool approve` |
 | `/agentic-db` | `4` | Database Architect | Requires approved `project-context.md` (`atool check --phase db`) |
 | `/agentic-design` | `4` | Design Architect | Ingests `docs/design/references/` + `preferred_skill`; requires approved context |
-| `/agentic-roadmap` | `5` | System Planner | Validates DAG acyclicity (`atool roadmap validate`); renders `ROADMAP.md` |
-| `/agentic-spec` | `6` | System Planner | Picks next eligible spec (`atool roadmap next`) and drafts `spec.md` |
-| `/agentic-plan` | `6` | System Planner | Requires approved `spec.md`; produces `plan.md` + `tasks.md` |
-| `/agentic-implement` | `6` | Implementation Engineer | Requires approved `spec.md` / `fix.md` (`exit_code: 0`); **never stamps `IMPLEMENTED`** |
-| `/agentic-verify` | `6` | Verification Reviewer | Audits criteria + runs `atool verify`; stamps `IMPLEMENTED` only after sign-off |
-| `/agentic-feature` | `7` | Requirements Analyst + System Planner | **Sanitize & Draft Only (zero coding);** drafts `FEAT-NNN` or `BATCH-NNN` |
-| `/agentic-fix` | `7` | Implementation Engineer (read-only) + Analyst | **Diagnose & Draft Only (zero coding);** `FIX-NNN` bypasses sequential lock |
+| `/agentic-roadmap` | `5` | System Planner | Lead-gated in Team Mode; validates DAG & owners (`atool roadmap validate`); renders collaborative `ROADMAP.md` |
+| `/agentic-spec` | `6` | System Planner | Team Mode authz-gated (`spec.draft`); picks next authorized spec (`atool roadmap next`) and drafts `spec.md` |
+| `/agentic-plan` | `6` | System Planner | Requires approved `spec.md` + Team Mode ownership (`spec.plan`); produces `plan.md` + `tasks.md` |
+| `/agentic-implement` | `6` | Implementation Engineer | Requires approved `spec.md` / `fix.md` + Team Mode ownership (`spec.implement`); **never stamps `IMPLEMENTED`** |
+| `/agentic-verify` | `6` | Verification Reviewer | Team Mode authz-gated (`spec.verify` / `spec.complete`); runs `atool verify`; stamps `IMPLEMENTED` only after sign-off |
+| `/agentic-feature` | `7` | Requirements Analyst + System Planner | **Sanitize & Draft Only (zero coding);** Lead-gated for new features in Team Mode; drafts `FEAT-NNN` or `BATCH-NNN` |
+| `/agentic-fix` | `7` | Implementation Engineer (read-only) + Analyst | **Diagnose & Draft Only (zero coding);** Lead-gated by default (or draft-only with `allow_dev_bug_draft: true`) |
 | `/agentic-git` | `7` | Git Release Operator | Runs `atool git status` preflight; enforces Conventional Commits & `--confirm-prod` |
-| `/agentic-team` | `8` | System Planner + Verification Reviewer | Orchestrates v0.4.0 Team Mode boundaries, contracts, guards & integration gate |
+| `/agentic-assign-team` | `8` | Team Coordinator | Interactively clarifies members, unique emails, roles & responsibilities; validates conflicts; Lead-gated after bootstrap |
+| `/agentic-team` | `8` | System Planner + Verification Reviewer | Orchestrates Team Mode presets, guidelines, boundaries, contracts, assignments, guards & integration gate |
 
 ---
 
@@ -67,8 +68,8 @@ When you run `atool init`, `atool migrate`, or `atool sync`, all **14 bundled co
 
 ### `/agentic-roadmap` *(Phase 5 — Development Roadmap)* {#skill-roadmap}
 - **Argument hint:** `[optional re-plan note]`
-- **Startup gate:** `atool check --phase roadmap --json`
-- **What it does:** Breaks your approved project context (+ DB/Design) into dependency-ordered phases and specifications in `docs/roadmap/roadmap.yaml`, validates DAG acyclicity (`atool roadmap validate`), and renders `docs/roadmap/ROADMAP.md`.
+- **Startup gate:** `atool check --phase roadmap --json` (and `atool team authorize approve.project --json` in Team Mode—Lead Developer only)
+- **What it does:** Breaks your approved project context (+ DB/Design) into dependency-ordered phases and specifications in `docs/roadmap/roadmap.yaml`, validates DAG acyclicity (`atool roadmap validate`), and renders `docs/roadmap/ROADMAP.md`. In Team Mode, partitions Lead vs. per-Developer ownership, priorities, independent vs. coordinated tracks, and concurrent conflict risks to minimize overlap.
 
 ---
 
@@ -108,6 +109,11 @@ When you run `atool init`, `atool migrate`, or `atool sync`, all **14 bundled co
 - **Argument hint:** `[start|commit|merge|release|push|deploy-prep|status] [details]`
 - **What it does:** Runs `atool git status --json` preflight first, protects `main`, authors AI-assisted Conventional Commits via `atool git commit`, executes verified merges/SemVer releases with `--confirm-prod` confirmation, respects local-only repos cleanly, and never auto-deploys.
 
-### `/agentic-team` *(Phase 8 — v0.4.0 Multi-Developer Team Mode)* {#skill-team}
-- **Argument hint:** `[setup|architect|contract|assign|deps|check|board|my-work|integrate] [details]`
-- **What it does:** Orchestrates Team Mode end-to-end—enables `atool team init`, registers roster members, designs disjoint module/shared/DB boundaries in `docs/team/architecture-map.yaml`, drafts & locks `docs/team/contracts/<id>.md`, runs `atool team assign` & `deps`, enforces `atool team check`, refreshes `atool team board` / `my-work`, and guides `specs/<id>/integration.md` + `atool team integrate <id>`.
+### `/agentic-assign-team` *(Phase 8 — Interactive Team Assignment)* {#skill-assign-team}
+- **Argument hint:** `[natural-language team member assignments, roles, emails, and responsibilities]`
+- **Startup gate:** `atool team status --json` and `atool team validate-roster --json` (Lead-gated once `>= 1` Lead Developer exists; bootstrap open when 0 Leads exist)
+- **What it does:** Parses natural-language instructions (names, unique valid emails, roles `lead | developer | shared-owner`, and responsibilities), auto-derives clean member handles, asks targeted follow-up questions when any detail is missing or ambiguous, previews the full roster table for explicit confirmation, and writes `docs/team/roster.yaml` via `atool team member add|update` + `atool team validate-roster`.
+
+### `/agentic-team` *(Phase 8 — Multi-Developer Team Mode)* {#skill-team}
+- **Argument hint:** `[setup|preset|architect|contract|assign|deps|check|board|my-work|integrate] [details]`
+- **What it does:** Orchestrates Team Mode end-to-end—enables `atool team init --preset <lite|standard|strict>`, manages presets & `docs/team/guidelines.md`, designs disjoint module/shared/DB boundaries in `docs/team/architecture-map.yaml`, drafts & locks `docs/team/contracts/<id>.md`, runs Lead-gated `atool team assign` & `deps`, checks `atool team authorize` & `atool team check`, refreshes `atool team board` / `my-work`, and guides `specs/<id>/integration.md` + `atool team integrate <id>`.

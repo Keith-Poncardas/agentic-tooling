@@ -14,8 +14,9 @@ Adopt the **Implementation Engineer** (read-only diagnostics) & **Requirements A
 1. Run both deterministic helpers immediately:
    ```bash
    atool brief --json
-   atool check --phase fix --json
+   atool check --phase fix [--spec <FIX-ID>] --json
    ```
+   - **Team Mode Authorization Gate (`workflow.mode: team`):** Run `atool team authorize roadmap.create_fix --json` (for new bug intake) or `atool team authorize spec.draft --spec <FIX-ID> --json` (for queued `FIX-NNN` pickup). If exit code is `1` (unauthorized role, unresolved identity, or bug fix not assigned to the active developer), **stop immediately**, do not create or modify any file, and clearly explain the authorization block (by default bug fixes are Lead-assigned unless `workflow.team.allow_dev_bug_draft: true` permits draft-only submission without `--start`).
    - If `atool check --phase fix --json` exits with `2`, report the exact findings and confirm with the developer before proceeding.
 2. Read relevant canonical docs listed in `recommended_read_order` from `atool brief --json`—especially `docs/context/project-context.md`, `.agentic/memory/lessons-learned.md`, `.agentic/memory/decisions.md`, and any `docs/database/` or `docs/design/` invariants related to the bug(s).
 

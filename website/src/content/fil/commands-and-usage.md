@@ -1,6 +1,6 @@
 ---
 title: Mga Command at CLI Reference
-description: Kumpleto at source-verified na CLI reference para sa bawat atool v0.4.0 command, subcommand, argument, flag, exit code, halimbawa, expected output, at karaniwang error—sinuri nang direkta sa src/agentic_tooling/commands/*.py.
+description: Kumpleto at source-verified na CLI reference para sa bawat atool v0.6.0 command, subcommand, argument, flag, exit code, halimbawa, expected output, at karaniwang error—sinuri nang direkta sa src/agentic_tooling/commands/*.py.
 keywords: [cli reference, commands, atool init, atool migrate, atool sync, atool upgrade, atool status, atool brief, atool check, atool approve, atool verify, atool config, atool roadmap, atool team, atool skill, atool memory, atool git, exit codes]
 ---
 
@@ -37,6 +37,7 @@ I-initialize ang bago o existing folder na may `.agentic/`, `docs/`, `specs/`, a
   - `--git-workflow` — I-enable ang Optional Git Workflow rules (`workflow.git.enabled: true`).
   - `--mode TEXT` — Development mode: `individual` *(default)* o `team`.
   - `--team` — Shortcut para sa `--mode team` (nag-i-scaffold din ng `docs/team/`).
+  - `--team-preset TEXT` — Team Mode governance preset: `lite` *(default)*, `standard`, o `strict`.
   - `--no-git` — Laktawan ang `git init`.
   - `--non-interactive, -y` — Tanggapin ang defaults/flags nang walang tanong.
   - `--force` — I-overwrite ang existing `.agentic/config.yaml`.
@@ -71,6 +72,7 @@ I-scan ang existing (brownfield) codebase, i-initialize nang ligtas ang `.agenti
   - `--design-skill TEXT` — Preferred design skill name.
   - `--git-workflow` — I-enable ang Optional Git Workflow (`workflow.git.enabled: true`).
   - `--mode TEXT` / `--team` — Piliin ang `individual` *(default)* o `team`.
+  - `--team-preset TEXT` — Team Mode governance preset: `lite` *(default)*, `standard`, o `strict`.
   - `--no-git`, `--non-interactive, -y`, `--json`.
 - **Karaniwang errors:** Sabay na `--db` at `--no-db`; maling `--from` file path.
 
@@ -142,11 +144,11 @@ Lahat ng pagbabago ay sa `docs/roadmap/roadmap.yaml` (single source of truth), n
 
 | Subcommand | Syntax at Key Options | Gawi at Karaniwang Errors |
 |---|---|---|
-| `validate` | `atool roadmap validate [--json]` | Chine-check ang schema, unique IDs, valid statuses, at walang circular dependencies (`depends_on`). |
-| `render` | `atool roadmap render [--json]` | Nagva-validate muli, nagko-compute ng phase rollups, at nire-regenerate ang `docs/roadmap/ROADMAP.md`. |
-| `next` | `atool roadmap next [--json]` | Ipinapakita ang unang `PLANNED` spec na tapos na (`IMPLEMENTED`/`INTEGRATION COMPLETED`) lahat ng `depends_on`. |
-| `start` | `atool roadmap start <SPEC_ID> [--allow-parallel] [--force] [--json]` | Minamarkahang `IN PROGRESS`, gumagawa ng `specs/<id>-<slug>/`, at nag-o-auto-branch kung naka-configure. Mabibigo sa unmet deps, sequential lock (Individual), o active boundary overlap (Team). |
-| `add` | `atool roadmap add --kind <feature\|fix> --title TEXT [-o OBJECTIVE] [-p PHASE] [--phase-title TEXT] [--phase-milestone TEXT] [-d DEP]... [-c CRITERIA]... [--start] [--allow-parallel] [--json]` | Gumagawa ng susunod na `FEAT-NNN` o `FIX-NNN` (default: `FEATURES` o `FIXES` phase; nagbo-bootstrap ng `roadmap.yaml` kung wala pa). Ligtas na lumulusot ang `FIX-*` sa sequential lock. |
+| `validate` | `atool roadmap validate [--json]` | Chine-check ang schema, unique IDs, valid statuses, collaborative fields (`owner`, `priority`, `coordination`, `parallelizable`, `conflict_risks`), roster owner check sa Team Mode, at walang circular dependencies (`depends_on`). |
+| `render` | `atool roadmap render [--json]` | Nagva-validate muli, nagko-compute ng phase rollups, at nire-regenerate ang `docs/roadmap/ROADMAP.md` (may Lead + per-Developer tables, unassigned backlog, at conflict-risk map sa Team Mode). |
+| `next` | `atool roadmap next [--dev ID] [--json]` | Ipinapakita ang susunod na eligible `PLANNED` spec. Sa Team Mode, naka-filter lang sa authorized assigned specs ng developer (kita ng Lead ang buong team queue + unassigned backlog; exit `2` kung unresolved). |
+| `start` | `atool roadmap start <SPEC_ID> [--allow-parallel] [--force] [--json]` | Minamarkahang `IN PROGRESS`, gumagawa ng `specs/<id>-<slug>/`, at nag-o-auto-branch kung naka-configure. Sa Team Mode, ipinapatupad ang owner/Lead authorization (walang `--force` bypass para sa Developer). |
+| `add` | `atool roadmap add --kind <feature\|fix> --title TEXT [-o OBJECTIVE] [-p PHASE] [--phase-title TEXT] [--phase-milestone TEXT] [-d DEP]... [-c CRITERIA]... [--owner DEV] [--priority critical\|high\|medium\|low] [--coordination independent\|coordinated] [--parallelizable\|--no-parallelizable] [--coordination-notes TEXT] [--conflict-risk TEXT]... [--start] [--allow-parallel] [--json]` | Gumagawa ng susunod na `FEAT-NNN` o `FIX-NNN` (Lead-only sa Team Mode maliban sa draft-only fixes kapag `allow_dev_bug_draft: true`). Ang `--owner` sa Team Mode ay nagse-sync ng `docs/team/features/<spec-id>.yaml`. |
 | `block` | `atool roadmap block <SPEC_ID> --reason|-r TEXT [--json]` | Minamarkahang `BLOCKED` na may malinaw na `blocked_reason`. Mabibigo kung walang `--reason`. |
 | `supersede` | `atool roadmap supersede <SPEC_ID> --by <NEW_ID> [--json]` | Minamarkahang `SUPERSEDED` habang iniingatan ang history. Mabibigo kung wala ang `<NEW_ID>` o pareho ito sa `<SPEC_ID>`. |
 | `complete` | `atool roadmap complete <SPEC_ID> [--force] [--json]` | Chine-check na ang `specs/<id>/verification.md` ay may `>=1` `[x]` at `0` `[ ]`, tapos minamarkahang `IMPLEMENTED` (o `PENDING INTEGRATION` sa Team Mode kapag connected at naka-on ang `require_integration_gate`). |
@@ -154,23 +156,27 @@ Lahat ng pagbabago ay sa `docs/roadmap/roadmap.yaml` (single source of truth), n
 
 ---
 
-## 4. Team Mode (`atool team`, v0.4.0) {#cmd-team}
+## 4. Team Mode (`atool team`, v0.6.0) {#cmd-team}
 
-Pamahalaan ang Individual vs Team Mode, roster, boundaries, contracts, dependencies, guards, board, at integration gates.
+Pamahalaan ang Individual vs Team Mode, progressive presets (`lite` | `standard` | `strict`), collaboration guidelines, roster, boundaries, contracts, dependencies, guards, board, at integration gates.
 
 | Subcommand | Syntax at Key Options | Gawi |
 |---|---|---|
-| `status` | `atool team status [--dev ID] [--json]` | Ipinapakita ang mode (`individual`\|`team`), dami ng miyembro sa roster, buod ng architecture/contracts, at aktibong developer. |
-| `init` | `atool team init [--seed-git/--no-seed-git] [--sync/--no-sync] [--json]` | Ine-enable ang `workflow.mode: team`, nag-i-scaffold ng `docs/team/`, nagse-seed ng initial `lead` mula sa `git config`, at nagsi-sync ng adapters. |
+| `status` | `atool team status [--dev ID] [--json]` | Ipinapakita ang mode (`individual`\|`team`), aktibong `preset`, governance toggles, estado ng `docs/team/guidelines.md`, dami ng miyembro sa roster, buod ng architecture/contracts, at aktibong developer. |
+| `init` | `atool team init [--preset lite\|standard\|strict] [--seed-git/--no-seed-git] [--sync/--no-sync] [--json]` | Ine-enable ang `workflow.mode: team`, opsyonal na nag-a-apply ng preset (`lite` default sa bagong repo), nag-i-scaffold ng `docs/team/` (`roster.yaml`, `guidelines.md`, at `architecture-map.yaml` kapag `require_architecture_map: true`), nagse-seed ng initial `lead` mula sa `git config`, at nagsi-sync ng adapters. |
+| `preset` | `atool team preset <lite\|standard\|strict> [--sync/--no-sync] [--json]` | Nag-a-apply ng progressive Team Mode preset (`lite`, `standard`, o `strict`), nag-i-scaffold ng `architecture-map.yaml` kapag lumipat sa `standard`/`strict`, at nagre-resync ng dynamic `team-workflow` rules sa lahat ng enabled adapters. |
 | `mode` | `atool team mode <individual\|team> [--sync/--no-sync] [--json]` | Nagpapalit ng mode nang ligtas (iniingatan ang `docs/team/` kapag lumipat sa `individual`). |
-| `whoami` | `atool team whoami [--dev ID] [--json]` | Ipinapakita ang resolved developer (`--dev` → `ATOOL_DEVELOPER` → `git config user.email`). Exit `2` kapag unresolved. |
-| `member add` | `atool team member add <ID> --name|-n TEXT [--role|-r lead\|developer\|shared-owner] [--email|-e TEXT] [--team|-t SQUAD] [--json]` | Nagdadagdag ng lowercase handle sa `docs/team/roster.yaml`. Kailangan ng Team Mode o existing roster. |
-| `member list` | `atool team member list [--role|-r ROLE] [--team|-t SQUAD] [--json]` | Nagpapakita ng rehistradong miyembro (may opsyonal na role/squad filter). |
-| `member remove` | `atool team member remove <ID> [--json]` | Tinatanggal ang miyembro sa `docs/team/roster.yaml`. |
-| `contract new` | `atool team contract new <ID> --owner|-o DEV [--kind|-k api\|service\|data\|event\|ui\|schema] [--provider|-p MOD] [--consumer|-c MOD]... [--title|-t TEXT] [--json]` | Gumagawa ng `docs/team/contracts/<id>.md` (`status: draft`) na may frontmatter at open-question checklist. |
+| `whoami` | `atool team whoami [--dev ID] [--json]` | Ipinapakita ang resolved developer (`--dev` read-only → `ATOOL_DEVELOPER` → `git config user.email`). Exit `2` kapag unresolved. |
+| `authorize` | `atool team authorize <ACTION> [--spec SPEC_ID] [--dev ID] [--json]` | Read-only authorization check kung pinapayagan ang aktibong developer sa `<ACTION>` (hal., `roadmap.create_feature`, `spec.implement`, `approve.project`). Exit `0` kung allowed, `1` kung denied. |
+| `validate-roster` | `atool team validate-roster [--json]` | Sinusuri ang `docs/team/roster.yaml` para sa `>= 1` Lead Developer, unique valid emails, wastong roles, at zero conflicts. Exit `0` (valid), `2` (warnings), o `1` (errors). |
+| `member add` | `atool team member add [ID] --name|-n TEXT [--role|-r lead\|developer\|shared-owner] [--email|-e TEXT] [--team|-t SQUAD] [--responsibilities TEXT] [--json]` | Nagdadagdag ng miyembro sa `docs/team/roster.yaml` (awtomatikong gumagawa ng lowercase ID mula sa email o pangalan kapag walang ID; Lead-gated kapag may `>= 1` Lead na). |
+| `member update` | `atool team member update <ID> [--name|-n TEXT] [--role|-r ROLE] [--email|-e TEXT] [--team|-t SQUAD] [--responsibilities TEXT] [--json]` | Nag-a-update ng pangalan, role, email, squad, o responsibilities ng miyembro (hinaharang ang pag-demote sa huling Lead kapag `require_lead: true`). |
+| `member list` | `atool team member list [--role|-r ROLE] [--team|-t SQUAD] [--json]` | Nagpapakita ng rehistradong miyembro kasama ang roles, emails, squads, at responsibilities. |
+| `member remove` | `atool team member remove <ID> [--json]` | Tinatanggal ang miyembro sa `docs/team/roster.yaml` (Lead-gated; hinaharang ang pagbura sa huling Lead kapag `require_lead: true`). |
+| `contract new` | `atool team contract new <ID> --owner|-o DEV [--kind|-k api\|service\|data\|event\|ui\|schema] [--provider|-p MOD] [--consumer|-c MOD]... [--title|-t TEXT] [--json]` | Gumagawa ng `docs/team/contracts/<id>.md` (`status: draft`) na may frontmatter at open-question checklist (Lead-gated). |
 | `contract list` | `atool team contract list [--status|-s draft\|approved] [--owner|-o DEV] [--json]` | Naglilista ng contracts, owners, provider modules, status, at bilang ng open questions. |
-| `assign` | `atool team assign <SPEC_ID> --owner|-o DEV [--module|-m MOD] [--path|-p GLOB]... [--shared RES]... [--provides CID]... [--consumes CID]... [--db-schema TABLE]... [--migration-path GLOB]... [--integration-point NOTE]... [--force] [--json]` | Dry-run nagva-validate ng ownership/boundaries/contracts, namamana ang globs kapag may `--module`, at nagse-save ng isolated `docs/team/features/<spec-id>.yaml`. |
-| `unassign` | `atool team unassign <SPEC_ID> [--json]` | Binubura ang `docs/team/features/<spec-id>.yaml`. |
+| `assign` | `atool team assign <SPEC_ID> --owner|-o DEV [--module|-m MOD] [--path|-p GLOB]... [--shared RES]... [--provides CID]... [--consumes CID]... [--db-schema TABLE]... [--migration-path GLOB]... [--integration-point NOTE]... [--force] [--json]` | Lead-gated: dry-run nagva-validate ng boundaries/contracts, nagse-save ng isolated `docs/team/features/<spec-id>.yaml`, at nagsi-sync ng `owner` sa `docs/roadmap/roadmap.yaml` + `ROADMAP.md`. |
+| `unassign` | `atool team unassign <SPEC_ID> [--json]` | Lead-gated: binubura ang `docs/team/features/<spec-id>.yaml` at tinatanggal ang `owner` sa `docs/roadmap/roadmap.yaml` + `ROADMAP.md`. |
 | `validate` | `atool team validate [--json]` | Nagva-validate ng `architecture-map.yaml`, contracts, disjoint file globs, DB schemas/migrations, shared resources, at assignments. Exit `0`, `1` (errors), o `2` (warnings). |
 | `deps` | `atool team deps <SPEC_ID> [--json]` | Sinusuri ang upstream dependencies (`satisfied`, `contract_ready`, o `blocked`), kulang/unapproved contracts, at hindi pa tapos na `foundation_spec`. Exit `0` kung ready, `2` kung blocked. |
 | `check` | `atool team check <SPEC_ID> [--file|-f PATH]... [--context|-c dev\|check\|verify\|integrate] [--override] [--json]` | Chine-check ang Git working tree (o `--file` paths) + contract drift laban sa declared boundaries (`strict\|warn\|off`). Nagiging `ERROR` (`1`) sa `verify`/`integrate` contexts. |

@@ -28,6 +28,20 @@ def _setup_team_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str 
     monkeypatch.chdir(root)
     paths = ProjectPaths(root)
 
+    # Register roster members (plat as Lead Developer for fail-closed Team Mode governance)
+    r_lead = runner.invoke(
+        app,
+        ["team", "member", "add", "plat", "--name", "Priya", "--role", "lead", "--email", "priya@example.com", "--json"],
+    )
+    assert r_lead.exit_code == EXIT_OK, r_lead.output
+    monkeypatch.setenv("ATOOL_DEVELOPER", "plat")
+    for args in (
+        ["team", "member", "add", "dev-a", "--name", "Alice", "--role", "developer", "--email", "alice@example.com", "--json"],
+        ["team", "member", "add", "dev-b", "--name", "Bob", "--role", "developer", "--email", "bob@example.com", "--json"],
+    ):
+        r = runner.invoke(app, args)
+        assert r.exit_code == EXIT_OK, r.output
+
     # Approve project-context
     paths.project_context_file.write_text(
         "---\nartifact: project-context\nstatus: draft\nversion: 1\n---\n\n# Context\n\nTeam app.\n",
@@ -35,15 +49,6 @@ def _setup_team_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str 
         newline="\n",
     )
     assert runner.invoke(app, ["approve", "project-context", "--json"]).exit_code == EXIT_OK
-
-    # Register roster members
-    for args in (
-        ["team", "member", "add", "dev-a", "--name", "Alice", "--role", "developer", "--json"],
-        ["team", "member", "add", "dev-b", "--name", "Bob", "--role", "developer", "--json"],
-        ["team", "member", "add", "plat", "--name", "Priya", "--role", "shared-owner", "--json"],
-    ):
-        r = runner.invoke(app, args)
-        assert r.exit_code == EXIT_OK, r.output
 
     # Queue FEAT-001 (Auth), FEAT-002 (Users depends on FEAT-001), FEAT-003 (Auth Admin), FEAT-004 (Shared Core)
     assert (

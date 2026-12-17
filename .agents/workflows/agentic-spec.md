@@ -9,10 +9,12 @@ description: Phase 6a — Start the next roadmap specification and draft a compl
 Adopt the **System Planner** role (`.agentic/core/agents/system-planner.md`).
 
 ## Startup Gate
-1. Run `atool check --phase spec --json`. If exit code is `2`, pause and confirm with the developer before proceeding.
-2. Identify the target specification:
+1. Identify the target specification:
    - If the developer passed a `spec-id`, use it.
    - Otherwise run `atool roadmap next --json` to pick the next eligible `PLANNED` spec whose dependencies are `IMPLEMENTED`.
+2. Run `atool check --phase spec --spec <spec-id> --json`.
+   - **Team Mode Authorization Gate (`workflow.mode: team`):** Run `atool team authorize spec.draft --spec <spec-id> --json` before starting or drafting `spec.md`. If exit code is `1` (unresolved identity, unassigned spec, or assigned to another developer), **stop immediately**, do not draft or modify any specification, and clearly explain why codebase access does not grant feature authorization (the Lead Developer must assign `<spec-id>` first).
+   - If exit code is `2`, pause and confirm with the developer before proceeding.
 3. Transition the specification to `IN PROGRESS` and prepare its workspace:
    ```bash
    atool roadmap start <spec-id>

@@ -175,14 +175,14 @@ Enabling `workflow.git.enabled: true` automatically compiles dynamic `git-workfl
 
 ---
 
-## Optional Module — Multi-Developer & Team Development Mode (`/agentic-team` & `atool team`)
+## Optional Module — Multi-Developer & Team Development Mode (`/agentic-assign-team`, `/agentic-team` & `atool team`)
 
-Opt in per project via `atool init --team`, `atool migrate --mode team`, or `atool team init` (default `workflow.mode: individual` remains zero-overhead for solo developers).
+Opt in per project via `atool init --team [--team-preset lite|standard|strict]`, `atool migrate --mode team`, or `atool team init --preset lite` (default `workflow.mode: individual` remains zero-overhead for solo developers).
 
-Enabling `workflow.mode: team` compiles dynamic `team-workflow` rules across all enabled AI agent adapters (and prunes them cleanly if switched back to `individual`).
+Enabling `workflow.mode: team` compiles dynamic `team-workflow` rules (including your optional `docs/team/guidelines.md`) across all enabled AI agent adapters and prunes them cleanly if switched back to `individual`.
 
-- **Architecture-First Boundaries (`docs/team/architecture-map.yaml`):** Partition modules, disjoint file/directory globs, read-only shared resources (with explicit `shared-owner` & optional `foundation_spec`), and DB schema/migration ownership; validate with `atool team validate` and lock via `atool approve architecture-map`.
-- **Versioned Cross-Feature Contracts (`docs/team/contracts/<id>.md`):** Author contracts with `atool team contract new` and approve via `atool approve contract <id>` (Hard Ambiguity Gate + SHA-256 drift detection in `atool check`).
-- **Low-Conflict Task Distribution (`docs/team/features/<spec-id>.yaml`):** Assign specs with `atool team assign` (pre-checking boundary/DB/contract conflicts), check readiness with `atool team deps <spec-id>`, and unlock contract-first parallel `IN PROGRESS` work across distinct owners.
-- **Boundary Conflict Guards (`atool team check`):** Enforce `workflow.team.boundary_enforcement` (`strict | warn | off`) against modified files, shared resources, DB migrations, and contract drift.
-- **Centralized Tracking & Integration Gate (`atool team board|my-work|integrate`):** Track all 6 states (`Not Started`, `In Progress`, `Implemented`, `Pending Integration`, `Integration Completed`, `Blocked`), render `docs/team/BOARD.md`, and transition `PENDING INTEGRATION` → `INTEGRATION COMPLETED` only after `specs/<id>/integration.md`, `atool verify`, zero drift, and upstream completion pass.
+- **Progressive Presets (`atool team preset <lite|standard|strict>`):** Start with `lite` (Lead Developer governance, role-based feature authorization, and collaborative roadmaps without mandatory `architecture-map.yaml` or integration gates) and upgrade to `standard` or `strict` as your team grows.
+- **Interactive Team Assignment (`/agentic-assign-team`):** Parse natural-language member assignments, clarify missing emails/roles/responsibilities interactively, validate `>= 1` Lead Developer and zero conflicts (`atool team validate-roster`), and persist to `docs/team/roster.yaml` (Lead-gated after bootstrap).
+- **Enforced Lead Authority & Feature Authorization (`atool team authorize`):** Codebase access ≠ feature authorization. Team Mode mutations fail closed (`exit 1`) without a verified identity (`ATOOL_DEVELOPER` or `git config user.email`; `--dev` is read-only). Leads control feature creation, assignments, roadmap governance, and approvals; Developers are strictly authorized only on their explicitly assigned specs with zero `--force` bypass.
+- **Team-Oriented Roadmaps (`/agentic-roadmap`, `atool roadmap render|next`):** Author optional `owner`, `priority`, `coordination`/`parallelizable`, `coordination_notes`, and `conflict_risks` in `docs/roadmap/roadmap.yaml` (synced with isolated `docs/team/features/<spec-id>.yaml`). `ROADMAP.md` displays Lead vs. per-Developer tables, unassigned backlog, and conflict risks, while `atool roadmap next`, `atool team my-work`, and `atool brief --json` filter Developers' actionable queues strictly to their authorized specs.
+- **Architecture-First Boundaries, Contracts & Integration Gate (`standard` / `strict`):** Partition disjoint file/directory globs, read-only `shared_resources`, and DB schema ownership in `docs/team/architecture-map.yaml`, lock versioned contracts in `docs/team/contracts/<id>.md`, guard edits via `atool team check`, render `docs/team/BOARD.md`, and verify `specs/<id>/integration.md` via `atool team integrate`.

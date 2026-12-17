@@ -1,8 +1,8 @@
 ---
-title: Team Development Mode (v0.4.0)
-description: Complete v0.4.0 guide to optional multi-developer Team Mode—architectural boundaries, shared resource governance, versioned cross-feature contracts, boundary conflict guards, 6-state integration tracking, a 3-developer walkthrough, and an implemented-vs-planned matrix.
-badge: v0.4.0
-keywords: [team mode, v0.4.0, multi-developer, atool team, boundaries, contracts, shared resources, integration, architecture-map, roster, board, my-work]
+title: Team Development Mode (v0.6.0)
+description: Complete guide to optional multi-developer Team Mode—progressive governance presets (lite/standard/strict), team guidelines, dynamic authorization rules, architectural boundaries, shared resource governance, versioned cross-feature contracts, 6-state integration tracking, a 3-developer walkthrough, and an implemented-vs-planned matrix.
+badge: v0.6.0
+keywords: [team mode, v0.6.0, v0.4.0, preset, lite, standard, strict, guidelines, governance, multi-developer, atool team, boundaries, contracts, shared resources, integration, architecture-map, roster, board, my-work]
 ---
 
 ## Why Team Mode Exists {#overview}
@@ -16,7 +16,7 @@ Most multi-developer problems happen **before anyone writes code**—when a team
 5. Two branches create **conflicting database migrations** or modify the same shared file.
 6. Independently finished features **fail when integrated together**.
 
-**Team Mode**—introduced in **v0.4.0**—solves this by moving task distribution to the **architectural and specification level**. Every feature gets explicit file/directory ownership, database ownership, shared resource rules, versioned cross-feature contracts, deterministic boundary guards, and a dedicated integration verification gate.
+**Team Mode**—introduced in **v0.4.0** and expanded into a full role-governed workflow in **v0.6.0**—solves this with progressive presets (`lite` | `standard` | `strict`), interactive `/agentic-assign-team` onboarding, enforced Lead Developer vs. Developer feature authorization, collaborative Team-Oriented Roadmaps, explicit file/database/shared-resource boundaries, versioned cross-feature contracts, and an optional integration verification gate.
 
 :::note 100% Optional & Modular
 Team Mode is strictly opt-in (`workflow.mode: individual` remains the default). Solo projects incur zero `docs/team/` files and zero extra rules. You can enable Team Mode on day one or add it later without rewriting existing specs.
@@ -24,11 +24,12 @@ Team Mode is strictly opt-in (`workflow.mode: individual` remains the default). 
 
 ## Choosing Individual Mode vs Team Mode {#individual-vs-team}
 
-| Dimension | Individual Mode (`individual`) | Team Mode (`team`, v0.4.0) |
+| Dimension | Individual Mode (`individual`) | Team Mode (`team`, v0.6.0) |
 |---|---|---|
 | **Best for** | Solo developer building all features alone | 2+ developers or squads working concurrently |
-| **Default config** | Default on `atool init` / `atool migrate` | Opt-in via `--team`, `--mode team`, or `atool team init` |
-| **Workspace files** | None (`docs/team/` is not created) | `docs/team/{roster.yaml, architecture-map.yaml, contracts/, features/, BOARD.md}` |
+| **Default config** | Default on `atool init` / `atool migrate` | Opt-in via `--team`, `--mode team`, or `atool team init` (defaults to lightweight `lite` preset) |
+| **Workspace files** | None (`docs/team/` is not created) | `docs/team/{roster.yaml, guidelines.md, features/, BOARD.md}` (+ `architecture-map.yaml`, `contracts/` in `standard`/`strict`) |
+| **Role authorization** | Single developer has full control | Enforced Lead Developer authority vs. Developer assigned-spec scope (`team_auth.py`, fail-closed mutations) |
 | **Parallel specs** | 1 active feature spec at a time (`FIX-*` bypasses) | Owner-isolated parallel specs across distinct developers (`allow_parallel_across_owners: true`) |
 | **Dependency readiness** | Upstream spec must be `IMPLEMENTED` | Satisfied **or** `contract_ready` once shared contract is `approved` |
 | **Feature lifecycle** | 5 states (`PLANNED`, `IN PROGRESS`, `IMPLEMENTED`, `BLOCKED`, `SUPERSEDED`) | 6 active states (adds `PENDING INTEGRATION` → `INTEGRATION COMPLETED`) |
@@ -40,20 +41,22 @@ You can enable Team Mode in three ways—every path is non-destructive:
 
 1. **When creating a new project:**
    ```bash
-   atool init --team
+   atool init --team                        # Defaults to the lightweight 'lite' preset
+   atool init --team --team-preset standard # Full architecture-map + integration gate
    ```
 2. **When onboarding an existing project:**
    ```bash
    atool migrate --team --from README.md
+   atool migrate --team --team-preset standard --from README.md
    ```
 3. **On an already-initialized `atool` project:**
    ```terminal
    # shell: PowerShell / Bash
-   # caption: Enable Team Mode and scaffold docs/team/ safely
+   # caption: Enable Team Mode with the default 'lite' preset and scaffold docs/team/ safely
    atool team init
    ---output---
    ╭─────────────────────────── atool team init ────────────────────────────╮
-   │ Enabled Team Mode (`workflow.mode = team`)                             │
+   │ Enabled Team Mode (`workflow.mode = team`, preset: `lite`)             │
    │ • Workspace: `docs/team/` (3 dir(s), 2 file(s) created)                │
    │ • Seeded initial lead: alice (Alice Reyes <alice@acme.dev>)            │
    │ • Adapters synced: True                                                │
@@ -68,11 +71,29 @@ What `atool team init` creates (all Git-tracked, human-readable, and UTF-8 LF):
 ```text
 docs/team/
 ├── roster.yaml              # Registered developers, roles, emails, and squads
-├── architecture-map.yaml    # Disjoint modules, file globs, shared resources & DB ownership
+├── guidelines.md            # Human-editable collaboration guidelines compiled into AI agent rules
+├── architecture-map.yaml    # Disjoint modules, file globs, shared resources & DB ownership (scaffolded in standard/strict)
 ├── contracts/               # Versioned cross-feature API/service/data/event/UI/schema contracts
 ├── features/                # One isolated <spec-id>.yaml per assigned spec (zero merge conflicts!)
 └── BOARD.md                 # Generated centralized coordination board (do not hand-edit)
 ```
+
+### Progressive Team Presets & Governance Rules (`lite` | `standard` | `strict`) {#team-presets}
+
+Instead of forcing every team to configure all Team Mode knobs upfront, `atool` ships three progressive presets (`workflow.team.preset`) that you can switch anytime via `atool team preset <lite|standard|strict>`:
+
+| Preset | Best For | Architecture Map | Integration Gate | Boundary Check | Lead-Only Completion |
+|---|---|---|---|---|---|
+| **`lite`** *(default for new teams)* | Small teams (2–5 devs) wanting clean role governance & ownership without YAML boilerplate | Optional (`false`) | Off (`false`) | `warn` | `false` |
+| **`standard`** *(auto-inferred for upgraded v0.4.0 repos)* | Teams using disjoint modules, shared contracts, and 6-state integration tracking | Required (`true`) | On (`true`) | `warn` | `false` |
+| **`strict`** | High-rigor / regulated teams needing strict boundaries and Lead completion sign-off | Required (`true`) | On (`true`) | `strict` | `true` |
+
+```bash
+atool team preset standard    # Upgrade from lite -> standard (scaffolds architecture-map.yaml & re-syncs adapters)
+atool team preset strict      # Enable strict boundary enforcement + Lead-only completion sign-off
+```
+
+Every preset also compiles the upgraded dynamic `team-workflow` rule across all 6 AI adapters—encoding **Feature Access != Feature Authorization** (codebase access does not grant permission to modify unassigned features), the Lead Developer vs. Developer authority matrix, and any custom rules you write inside `docs/team/guidelines.md`. Individual flags (`workflow.team.allow_dev_bug_draft`, `workflow.team.lead_only_completion`, `workflow.team.boundary_enforcement`, etc.) can still be overridden independently via `atool config set`.
 
 :::tip Switching Modes Non-Destructively
 Run `atool team mode individual` to pause Team Mode and prune the dynamic `team-workflow` adapter rule—your `docs/team/` files are preserved untouched so you can re-enable Team Mode anytime with `atool team mode team`.
@@ -540,20 +561,75 @@ Here is the exact conflict-free flow enforced by `atool`:
    Rendered docs/team/BOARD.md
    ```
 
-## Implemented in v0.4.0 vs Recommended Workflows vs Planned Capabilities {#implemented-vs-planned}
+## Role Governance, Interactive Team Assignment & Collaborative Roadmaps (v0.6.0) {#team-governance-and-roadmap}
 
-Transparency matters—do not mistake planned roadmap ideas for features that already exist in your installed CLI. Here is the exact source-verified boundary for **v0.4.0**:
+Beyond file boundaries and contracts, **v0.6.0** upgrades Team Mode into an actively enforced, role-governed workflow so AI agents respect Lead Developer authority and keep every developer focused strictly on their assigned features.
 
-| Capability | Status in v0.4.0 | Exact Implementation / Notes |
+### Interactive Team Assignment (`/agentic-assign-team` & `validate-roster`) {#assign-team-onboarding}
+
+Instead of hand-editing YAML, run `/agentic-assign-team` inside your AI coding agent with natural-language instructions:
+
+```text
+/agentic-assign-team
+
+Assign Keith Poncardas as the Lead Developer.
+Email: keith@acme.dev
+Responsibilities: Architecture, shared foundations, and roadmap governance.
+
+Assign John Doe as a Developer only.
+Email: john@acme.dev
+Responsibilities: Authentication and user profile features.
+```
+
+- **Interactive Clarification & Preview:** If an email, role, or responsibility is missing or conflicting, `/agentic-assign-team` asks targeted follow-up questions, auto-derives clean lowercase handles (`keith`, `john`), and previews the full roster table before saving.
+- **Deterministic Validation (`atool team validate-roster`):** Enforces format-validated unique emails (`require_email: true`), explicit roles (`lead | developer | shared-owner`), and at least one Lead Developer (`require_lead: true`).
+- **Bootstrap Gating:** Before any Lead exists (`0` Leads), initial setup is open so you can register your first Lead; once `>= 1` Lead exists, only a Lead Developer can add, update, or remove roster members.
+
+### Enforced Lead Authority vs. Developer Authorization {#role-authorization}
+
+:::important Feature Access Is NOT Feature Authorization
+Every developer can clone the repository and read all specifications, **but codebase access does not grant permission to create features, claim unassigned work, or modify another developer's specs.**
+:::
+
+| Action | Lead Developer (`lead`) | Developer (`developer` / `shared-owner`) |
+|---|---|---|
+| Configure presets, `team mode`, roster (`post-bootstrap`), contracts | Allowed | Blocked (`exit 1`) |
+| Create new features (`atool roadmap add --kind feature`, `/agentic-feature`) | Allowed | Blocked (`exit 1`) |
+| Submit draft bug reports (`atool roadmap add --kind fix` without `--start`) | Allowed | Blocked by default; allowed if `allow_dev_bug_draft: true` |
+| Assign / reassign / unassign feature owners (`atool team assign\|unassign`) | Allowed | Blocked (`exit 1`) |
+| Approve canonical docs, roadmaps, contracts, specs, fixes, batches | Allowed | Blocked (`exit 1`) |
+| Start, draft, plan, implement, verify, or block **assigned** spec | Allowed (any spec) | Allowed **only** on `owner == actor.id` |
+| Complete / integrate verified **assigned** spec | Allowed | Allowed unless `lead_only_completion: true` (`strict` preset) |
+| Bypass workflow gates with `--force` | Allowed | **Always blocked (`force_requires_lead`)** |
+
+- **Fail-Closed Identity on Mutations:** All mutating commands resolve identity strictly from `ATOOL_DEVELOPER` or `git config user.email` (`--dev <id>` is permitted only on read-only inspection views like `status`, `whoami`, `my-work`, `board`, `authorize`, and `roadmap next`).
+- **Preflight Check:** Run `atool team authorize spec.implement --spec FEAT-002 --json` anytime (or rely on automatic startup gates built into `atool check` and all 7 operational SDD skills).
+
+### Team-Oriented Roadmaps & Role-Filtered Actionable Views {#collaborative-roadmap}
+
+When `workflow.mode: team` is active, `docs/roadmap/roadmap.yaml` supports optional collaborative planning fields authored by the Lead during `/agentic-roadmap` (or via `atool roadmap add`):
+
+- `owner` (synced automatically with `docs/team/features/<spec-id>.yaml` on `atool team assign` / `unassign` and `atool roadmap add --owner`)
+- `priority` (`critical | high | medium | low`)
+- `coordination` (`independent | coordinated`) & `parallelizable` (`true | false`)
+- `coordination_notes` & `conflict_risks` (merged automatically with deterministic path/shared-resource/DB overlap detection)
+
+Running `atool roadmap render` in Team Mode generates a collaborative `docs/roadmap/ROADMAP.md` showing **Lead Developer Responsibilities**, per-Developer **Developer Assignments** tables, **Unassigned Backlog (Lead Triage Required)**, and a **Coordination & Conflict Risk Map**—while Individual Mode stays 100% solo with zero team noise. Meanwhile, `atool roadmap next [--dev <id>]`, `atool team my-work`, and `atool brief --json` filter Developers' actionable queues strictly to their own authorized specs.
+
+## Implemented vs Recommended Workflows vs Planned Capabilities {#implemented-vs-planned}
+
+Transparency matters—do not mistake planned roadmap ideas for features that already exist in your installed CLI. Here is the exact source-verified boundary for **v0.6.0**:
+
+| Capability | Status | Exact Implementation / Notes |
 |---|---|---|
 | Individual vs Team mode switching (`workflow.mode`, `atool team init/mode/status`) | **Implemented (v0.4.0)** | Verified in `src/agentic_tooling/commands/team_cmd.py` & `team.py`. |
-| Git-tracked roster, roles (`lead`, `developer`, `shared-owner`), identity resolution (`--dev` → `ATOOL_DEVELOPER` → `git email`) | **Implemented (v0.4.0)** | Verified in `team.py` (`atool team member add/list/remove`, `atool team whoami`). |
-| Architecture map (`modules`, `shared_resources`, `db_schemas`, `migration_paths`), isolated `docs/team/features/<spec-id>.yaml`, versioned `docs/team/contracts/<id>.md` | **Implemented (v0.4.0)** | Verified in `team_boundaries.py` (`atool team validate`, `atool team assign/unassign`, `atool team contract new/list`). |
-| Contract-first dependency analysis (`atool team deps`), SHA-256 contract & architecture drift locks, configurable boundary guards (`atool team check`, `strict\|warn\|off`) | **Implemented (v0.4.0)** | Verified in `team_guards.py` & `frontmatter.py` (`atool approve architecture-map`, `atool approve contract <id>`). |
-| 6-state lifecycle (`PENDING INTEGRATION`, `INTEGRATION COMPLETED`), `specs/<id>/integration.md` gate (`atool team integrate`), `atool team board`, generated `docs/team/BOARD.md`, `atool team my-work`, Team digest in `atool brief --json` | **Implemented (v0.4.0)** | Verified in `team_board.py`, `roadmap.py`, and `brief.py`. |
-| Dynamic `team-workflow` rule synced across all 6 AI adapters + `/agentic-team` slash skill | **Implemented (v0.4.0)** | Verified in `adapters/__init__.py` & `assets/core/skills/agentic-team/SKILL.md`. |
+| Progressive Team Presets (`lite` \| `standard` \| `strict`), governance config flags (`require_lead`, `require_email`, `lead_only_completion`, `allow_dev_bug_draft`, `require_architecture_map`), `docs/team/guidelines.md`, `atool team preset`, and upgraded dynamic `team-workflow` governance rules | **Implemented (v0.6.0 / `FEAT-017`)** | Verified in `config.py`, `team.py`, `commands/team_cmd.py`, `frontmatter.py`, and `adapters/__init__.py`. |
+| Interactive `/agentic-assign-team` skill (15th built-in skill), required unique emails, member `responsibilities`, `>= 1` Lead enforcement, deterministic ID auto-derivation, `atool team member update` & `validate-roster` | **Implemented (v0.6.0 / `FEAT-018`)** | Verified in `team.py`, `commands/team_cmd.py`, and `assets/core/skills/agentic-assign-team/SKILL.md`. |
+| Deterministic role-based feature authorization (`team_auth.py`, `atool team authorize`), fail-closed mutations, read-only `--dev`, zero `--force` bypass for Developers, and mandatory authz gates across CLI + all SDD skills | **Implemented (v0.6.0 / `FEAT-019`)** | Verified in `team_auth.py`, `roadmap.py`, `frontmatter.py`, `brief.py`, and `tests/test_team_authorization.py`. |
+| Team-Oriented Roadmap engine (`owner`, `priority`, `coordination`/`parallelizable`, `conflict_risks`), bidirectional `roadmap.yaml` ↔ `features/<spec-id>.yaml` owner sync, collaborative `ROADMAP.md`, role-filtered `roadmap next`/`my-work`/`brief`, and upgraded `/agentic-roadmap` | **Implemented (v0.6.0 / `FEAT-020` & `FEAT-021`)** | Verified in `roadmap.py`, `team_board.py`, `brief.py`, `tests/test_team_roadmap.py`, and `tests/test_team_governance_e2e.py`. |
+| Architecture map (`modules`, `shared_resources`, `db_schemas`, `migration_paths`), isolated `docs/team/features/<spec-id>.yaml`, versioned `docs/team/contracts/<id>.md`, contract-first `deps`, boundary `check`, 6-state `BOARD.md` & `integrate` gate | **Implemented (v0.4.0)** | Verified in `team_boundaries.py`, `team_guards.py`, and `team_board.py`. |
 | Combining Team Mode with `atool git` (`auto_branch_per_feature`, GitHub PR reviews, CI checks on `atool team validate` & `atool team check`) | **Recommended Workflow** | Works today using existing `atool team` + `atool git` commands and standard Git hosting (GitHub/GitLab). |
-| Opt-in legacy AI rules importer (`atool migrate --import-rules`) & GitHub Actions PyPI CI pipeline (`PHASE-5`: `P5-S1`, `P5-S2`) | **Planned (`PLANNED` in roadmap)** | Tracked in `docs/roadmap/roadmap.yaml` under `PHASE-5`; **not yet implemented** in v0.4.0. |
+| Opt-in legacy AI rules importer (`atool migrate --import-rules`) & GitHub Actions PyPI CI pipeline (`PHASE-5`: `P5-S1`, `P5-S2`) | **Planned (`PLANNED` in roadmap)** | Tracked in `docs/roadmap/roadmap.yaml` under `PHASE-5`; **not yet implemented**. |
 | Hosted cloud SaaS dashboard, real-time WebSocket presence, or automated server-side Git hook enforcement | **Not Implemented / Out of Scope** | `atool` is intentionally a zero-LLM, local-first, Git-tracked CLI tool with zero external servers. |
 
 :::tip Next Steps

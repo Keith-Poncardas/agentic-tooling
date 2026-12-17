@@ -1,8 +1,8 @@
 ---
-title: Team Mode (Multi-Developer v0.4.0)
-description: Kumpletong gabay sa v0.4.0 Team Mode para sa multi-developer collaboration—architectural boundaries, shared resource governance, versioned cross-feature contracts, boundary conflict guards, 6-state integration tracking, 3-developer walkthrough, at implemented-vs-planned matrix.
-badge: v0.4.0
-keywords: [team mode, v0.4.0, multi-developer, pangkat, atool team, boundaries, contracts, shared resources, integration, architecture-map, roster, board, my-work]
+title: Team Mode (Multi-Developer v0.6.0)
+description: Kumpletong gabay sa Team Mode para sa multi-developer collaboration—progressive governance presets (lite/standard/strict), team guidelines, dynamic authorization rules, architectural boundaries, shared resource governance, versioned cross-feature contracts, 6-state integration tracking, 3-developer walkthrough, at implemented-vs-planned matrix.
+badge: v0.6.0
+keywords: [team mode, v0.6.0, v0.4.0, preset, lite, standard, strict, guidelines, governance, multi-developer, pangkat, atool team, boundaries, contracts, shared resources, integration, architecture-map, roster, board, my-work]
 ---
 
 ## Bakit May Team Mode {#overview}
@@ -16,7 +16,7 @@ Karamihan sa problema ng mga development team ay nangyayari **bago pa man may ma
 5. Nagbabanggaan ang dalawang branch sa **database migrations** o parehong shared file.
 6. Ayos ang bawat feature nang mag-isa pero **sira kapag pinagsama na (integration)**.
 
-Sinasagot ito ng **Team Mode** sa **v0.4.0** sa pamamagitan ng paghahati ng trabaho sa **architectural at specification level**. Bawat feature ay may malinaw na file/directory ownership, database ownership, shared resource rules, versioned cross-feature contracts, deterministic boundary guards, at hiwalay na integration verification gate.
+Sinasagot ito ng **Team Mode**—ipinakilala sa **v0.4.0** at pinalawak na may kumpletong role governance sa **v0.6.0**—gamit ang progressive presets (`lite` | `standard` | `strict`), interactive `/agentic-assign-team` onboarding, ipinapatupad na Lead Developer vs. Developer feature authorization, collaborative Team-Oriented Roadmaps, file/database/shared-resource boundaries, versioned cross-feature contracts, at opsyonal na integration verification gate.
 
 :::note 100% Opsyonal at Modular
 Opsyonal lang ang Team Mode (`workflow.mode: individual` pa rin ang default). Walang dagdag na `docs/team/` files o rules sa solo projects. Puwede mong i-enable ang Team Mode sa unang araw pa lang, o idagdag na lang kapag dumami na ang developers.
@@ -24,11 +24,12 @@ Opsyonal lang ang Team Mode (`workflow.mode: individual` pa rin ang default). Wa
 
 ## Pagpili ng Individual Mode vs Team Mode {#individual-vs-team}
 
-| Aspeto | Individual Mode (`individual`) | Team Mode (`team`, v0.4.0) |
+| Aspeto | Individual Mode (`individual`) | Team Mode (`team`, v0.6.0) |
 |---|---|---|
 | **Pinakamainam para sa** | Solo developer na mag-isang gumagawa ng lahat | 2 o higit pang developers / squads na sabay nagtatrabaho |
-| **Default config** | Default sa `atool init` / `atool migrate` | Opt-in gamit ang `--team`, `--mode team`, o `atool team init` |
-| **Workspace files** | Wala (hindi ginagawa ang `docs/team/`) | `docs/team/{roster.yaml, architecture-map.yaml, contracts/, features/, BOARD.md}` |
+| **Default config** | Default sa `atool init` / `atool migrate` | Opt-in gamit ang `--team`, `--mode team`, o `atool team init` (default ang magaan na `lite` preset) |
+| **Workspace files** | Wala (hindi ginagawa ang `docs/team/`) | `docs/team/{roster.yaml, guidelines.md, features/, BOARD.md}` (+ `architecture-map.yaml`, `contracts/` sa `standard`/`strict`) |
+| **Role authorization** | Solo developer ang may buong kontrol | Ipinapatupad na Lead Developer authority vs. Developer assigned-spec scope (`team_auth.py`, fail-closed mutations) |
 | **Parallel specs** | 1 active feature spec lang (`FIX-*` puwedeng sumingit) | Owner-isolated parallel specs para sa magkakaibang developer (`allow_parallel_across_owners: true`) |
 | **Dependency readiness** | Kailangang `IMPLEMENTED` muna ang upstream spec | Puwedeng `satisfied` **o** `contract_ready` kapag `approved` na ang shared contract |
 | **Feature lifecycle** | 5 states (`PLANNED`, `IN PROGRESS`, `IMPLEMENTED`, `BLOCKED`, `SUPERSEDED`) | 6 active states (may dagdag na `PENDING INTEGRATION` → `INTEGRATION COMPLETED`) |
@@ -40,20 +41,22 @@ May tatlong ligtas (non-destructive) na paraan para i-enable ang Team Mode:
 
 1. **Sa bagong project:**
    ```bash
-   atool init --team
+   atool init --team                        # Default ang magaan na 'lite' preset
+   atool init --team --team-preset standard # Buong architecture-map + integration gate
    ```
 2. **Sa existing project (brownfield migration):**
    ```bash
    atool migrate --team --from README.md
+   atool migrate --team --team-preset standard --from README.md
    ```
 3. **Sa project na naka-initialize na sa `atool`:**
    ```terminal
    # shell: PowerShell / Bash
-   # caption: I-enable ang Team Mode at i-scaffold nang ligtas ang docs/team/
+   # caption: I-enable ang Team Mode sa default 'lite' preset at i-scaffold nang ligtas ang docs/team/
    atool team init
    ---output---
    ╭─────────────────────────── atool team init ────────────────────────────╮
-   │ Enabled Team Mode (`workflow.mode = team`)                             │
+   │ Enabled Team Mode (`workflow.mode = team`, preset: `lite`)             │
    │ • Workspace: `docs/team/` (3 dir(s), 2 file(s) created)                │
    │ • Seeded initial lead: alice (Alice Reyes <alice@acme.dev>)            │
    │ • Adapters synced: True                                                │
@@ -68,11 +71,29 @@ Narito ang mga Git-tracked files na ginagawa ng `atool team init`:
 ```text
 docs/team/
 ├── roster.yaml              # Listahan ng developers, roles, emails, at squads
-├── architecture-map.yaml    # Hiwa-hiwalay na modules, file globs, shared resources at DB ownership
+├── guidelines.md            # Nae-edit na collaboration guidelines na kino-compile sa AI agent rules
+├── architecture-map.yaml    # Hiwa-hiwalay na modules, file globs, shared resources at DB ownership (ginagawa sa standard/strict)
 ├── contracts/               # Versioned cross-feature API/service/data/event/UI/schema contracts
 ├── features/                # Tig-iisang <spec-id>.yaml kada assigned spec (iwas Git merge conflicts!)
 └── BOARD.md                 # Generated centralized coordination board (huwag i-hand-edit)
 ```
+
+### Progressive Team Presets at Governance Rules (`lite` | `standard` | `strict`) {#team-presets}
+
+Sa halip na pilitin ang bawat team na i-configure agad ang lahat ng setting, may tatlong progressive presets (`workflow.team.preset`) ang `atool` na puwede mong palitan anumang oras gamit ang `atool team preset <lite|standard|strict>`:
+
+| Preset | Pinakamainam Para Sa | Architecture Map | Integration Gate | Boundary Check | Lead-Only Completion |
+|---|---|---|---|---|---|
+| **`lite`** *(default sa bagong team)* | Maliliit na team (2–5 devs) na gusto ng malinaw na role governance at ownership nang walang mabigat na YAML boilerplate | Opsyonal (`false`) | Naka-off (`false`) | `warn` | `false` |
+| **`standard`** *(auto-inferred sa upgraded v0.4.0 repos)* | Mga team na gumagamit ng disjoint modules, shared contracts, at 6-state integration tracking | Kailangan (`true`) | Naka-on (`true`) | `warn` | `false` |
+| **`strict`** | High-rigor / regulated teams na kailangan ng strict boundaries at Lead-only completion sign-off | Kailangan (`true`) | Naka-on (`true`) | `strict` | `true` |
+
+```bash
+atool team preset standard    # Mag-upgrade mula lite -> standard (gagawa ng architecture-map.yaml at magre-resync)
+atool team preset strict      # I-enable ang strict boundary enforcement + Lead-only completion sign-off
+```
+
+Kino-compile din ng bawat preset ang pinahusay na dynamic `team-workflow` rule sa lahat ng 6 AI adapters—kabilang ang **Feature Access != Feature Authorization** (ang pagkakaroon ng access sa codebase ay hindi pahintulot na baguhin ang hindi naka-assign na feature), ang Lead Developer vs. Developer authority matrix, at anumang custom rules na isinulat mo sa `docs/team/guidelines.md`. Puwede pa ring i-override nang hiwalay ang mga flag (`workflow.team.allow_dev_bug_draft`, `workflow.team.lead_only_completion`, `workflow.team.boundary_enforcement`, atbp.) gamit ang `atool config set`.
 
 :::tip Ligtas Magpalit ng Mode Anumang Oras
 Patakbuhin ang `atool team mode individual` kung gusto mong i-pause ang Team Mode at tanggalin ang dynamic `team-workflow` adapter rule—hindi mabubura ang `docs/team/` files mo para puwede mo itong ibalik gamit ang `atool team mode team`.
@@ -540,20 +561,75 @@ Narito ang eksaktong prosesong ipinapatupad ng `atool`:
    Rendered docs/team/BOARD.md
    ```
 
-## Implemented sa v0.4.0 vs Recommended Workflows vs Planned Capabilities {#implemented-vs-planned}
+## Role Governance, Interactive Team Assignment at Collaborative Roadmaps (v0.6.0) {#team-governance-and-roadmap}
 
-Mahalagang maging malinaw—huwag ipagkamali ang mga planadong ideya sa mga feature na aktwal nang gumagana sa installed CLI mo. Narito ang eksaktong listahan base sa source code ng **v0.4.0**:
+Higit pa sa file boundaries at contracts, ginagawa ng **v0.6.0** na aktibong ipinatutupad ang role governance sa Team Mode upang igalang ng AI agents ang awtoridad ng Lead Developer at manatiling nakatuon ang bawat developer sa kanilang naka-assign na features.
 
-| Kakayahan (Capability) | Status sa v0.4.0 | Eksaktong Implementation / Tala |
+### Interactive na Pag-assign ng Team (`/agentic-assign-team` at `validate-roster`) {#assign-team-onboarding}
+
+Sa halip na mano-manong mag-edit ng YAML, patakbuhin ang `/agentic-assign-team` sa AI coding agent gamit ang natural na utos:
+
+```text
+/agentic-assign-team
+
+Assign Keith Poncardas as the Lead Developer.
+Email: keith@acme.dev
+Responsibilities: Architecture, shared foundations, and roadmap governance.
+
+Assign John Doe as a Developer only.
+Email: john@acme.dev
+Responsibilities: Authentication and user profile features.
+```
+
+- **Interactive Clarification at Preview:** Kung may kulang o malabong email, role, o responsibility, magtatanong muna ang `/agentic-assign-team`, awtomatikong gagawa ng malinis na lowercase handles (`keith`, `john`), at magpapakita ng preview table bago mag-save.
+- **Deterministic Validation (`atool team validate-roster`):** Tinitiyak ang unique valid emails (`require_email: true`), malinaw na roles (`lead | developer | shared-owner`), at kahit isang Lead Developer (`require_lead: true`).
+- **Bootstrap Gating:** Habang `0` pa ang Lead, bukas ang initial setup para mairehistro ang unang Lead; kapag may `>= 1` Lead na, Lead Developer lang ang puwedeng magdagdag, mag-update, o magtanggal ng miyembro sa roster.
+
+### Ipinapatupad na Awtoridad ng Lead vs. Pahintulot ng Developer {#role-authorization}
+
+:::important Ang Feature Access ay HINDI Feature Authorization
+Kahit kayang i-clone at basahin ng lahat ng developer ang buong codebase at lahat ng specs, **hindi ito nangangahulugang may pahintulot silang gumawa ng bagong feature, kumuha ng unassigned na gawain, o baguhin ang spec ng ibang developer.**
+:::
+
+| Aksyon | Lead Developer (`lead`) | Developer (`developer` / `shared-owner`) |
+|---|---|---|
+| Mag-configure ng presets, `team mode`, roster (`post-bootstrap`), contracts | Pinapayagan | Harang (`exit 1`) |
+| Gumawa ng bagong features (`atool roadmap add --kind feature`, `/agentic-feature`) | Pinapayagan | Harang (`exit 1`) |
+| Magpasa ng draft bug reports (`atool roadmap add --kind fix` walang `--start`) | Pinapayagan | Harang by default; puwede kung `allow_dev_bug_draft: true` |
+| Mag-assign / mag-reassign / mag-unassign ng owners (`atool team assign\|unassign`) | Pinapayagan | Harang (`exit 1`) |
+| Mag-approve ng canonical docs, roadmaps, contracts, specs, fixes, batches | Pinapayagan | Harang (`exit 1`) |
+| Mag-start, draft, plan, implement, verify, o block ng **naka-assign** na spec | Pinapayagan (lahat) | Pinapayagan **lang** kung `owner == actor.id` |
+| Mag-complete / mag-integrate ng verified **naka-assign** na spec | Pinapayagan | Pinapayagan maliban kung `lead_only_completion: true` (`strict` preset) |
+| Mag-bypass ng gates gamit ang `--force` | Pinapayagan | **Laging harang (`force_requires_lead`)** |
+
+- **Fail-Closed Identity sa Mutations:** Kinukuha ng lahat ng mutating commands ang identity mula lang sa `ATOOL_DEVELOPER` o `git config user.email` (para lang sa read-only inspection views tulad ng `status`, `whoami`, `my-work`, `board`, `authorize`, at `roadmap next` ang `--dev <id>`).
+- **Preflight Check:** Patakbuhin ang `atool team authorize spec.implement --spec FEAT-002 --json` anumang oras (o umasa sa awtomatikong startup gates sa `atool check` at lahat ng 7 operational SDD skills).
+
+### Team-Oriented Roadmaps at Role-Filtered Actionable Views {#collaborative-roadmap}
+
+Kapag aktibo ang `workflow.mode: team`, sumusuporta ang `docs/roadmap/roadmap.yaml` ng opsyonal na collaborative planning fields na isinusulat ng Lead sa `/agentic-roadmap` (o gamit ang `atool roadmap add`):
+
+- `owner` (awtomatikong naka-sync sa `docs/team/features/<spec-id>.yaml` tuwing `atool team assign` / `unassign` at `atool roadmap add --owner`)
+- `priority` (`critical | high | medium | low`)
+- `coordination` (`independent | coordinated`) at `parallelizable` (`true | false`)
+- `coordination_notes` at `conflict_risks` (awtomatikong pinagsasama sa deterministic path/shared-resource/DB overlap detection)
+
+Sa Team Mode, nire-render ng `atool roadmap render` ang collaborative `docs/roadmap/ROADMAP.md` na may **Lead Developer Responsibilities**, kanya-kanyang **Developer Assignments** tables, **Unassigned Backlog (Lead Triage Required)**, at **Coordination & Conflict Risk Map**—habang nananatiling 100% malinis ang Individual Mode. Kasabay nito, tanging authorized specs lang ng developer ang lumalabas sa `atool roadmap next [--dev <id>]`, `atool team my-work`, at `atool brief --json`.
+
+## Implemented vs Recommended Workflows vs Planned Capabilities {#implemented-vs-planned}
+
+Mahalagang maging malinaw—huwag ipagkamali ang mga planadong ideya sa mga feature na aktwal nang gumagana sa installed CLI mo. Narito ang eksaktong listahan base sa source code ng **v0.6.0**:
+
+| Kakayahan (Capability) | Status | Eksaktong Implementation / Tala |
 |---|---|---|
 | Pagpalit ng Individual vs Team mode (`workflow.mode`, `atool team init/mode/status`) | **Implemented (v0.4.0)** | Verified sa `src/agentic_tooling/commands/team_cmd.py` at `team.py`. |
-| Git-tracked roster, roles (`lead`, `developer`, `shared-owner`), identity resolution (`--dev` → `ATOOL_DEVELOPER` → `git email`) | **Implemented (v0.4.0)** | Verified sa `team.py` (`atool team member add/list/remove`, `atool team whoami`). |
-| Architecture map (`modules`, `shared_resources`, `db_schemas`, `migration_paths`), isolated `docs/team/features/<spec-id>.yaml`, versioned `docs/team/contracts/<id>.md` | **Implemented (v0.4.0)** | Verified sa `team_boundaries.py` (`atool team validate`, `atool team assign/unassign`, `atool team contract new/list`). |
-| Contract-first dependency analysis (`atool team deps`), SHA-256 contract at architecture drift locks, configurable boundary guards (`atool team check`, `strict\|warn\|off`) | **Implemented (v0.4.0)** | Verified sa `team_guards.py` at `frontmatter.py` (`atool approve architecture-map`, `atool approve contract <id>`). |
-| 6-state lifecycle (`PENDING INTEGRATION`, `INTEGRATION COMPLETED`), `specs/<id>/integration.md` gate (`atool team integrate`), `atool team board`, generated `docs/team/BOARD.md`, `atool team my-work`, Team digest sa `atool brief --json` | **Implemented (v0.4.0)** | Verified sa `team_board.py`, `roadmap.py`, at `brief.py`. |
-| Dynamic `team-workflow` rule sa lahat ng 6 AI adapters + `/agentic-team` slash skill | **Implemented (v0.4.0)** | Verified sa `adapters/__init__.py` at `assets/core/skills/agentic-team/SKILL.md`. |
+| Progressive Team Presets (`lite` \| `standard` \| `strict`), governance config flags (`require_lead`, `require_email`, `lead_only_completion`, `allow_dev_bug_draft`, `require_architecture_map`), `docs/team/guidelines.md`, `atool team preset`, at pinahusay na dynamic `team-workflow` governance rules | **Implemented (v0.6.0 / `FEAT-017`)** | Verified sa `config.py`, `team.py`, `commands/team_cmd.py`, `frontmatter.py`, at `adapters/__init__.py`. |
+| Interactive `/agentic-assign-team` skill (ika-15 built-in skill), required unique emails, `responsibilities` ng bawat miyembro, `>= 1` Lead enforcement, auto-derived member IDs, `atool team member update` at `validate-roster` | **Implemented (v0.6.0 / `FEAT-018`)** | Verified sa `team.py`, `commands/team_cmd.py`, at `assets/core/skills/agentic-assign-team/SKILL.md`. |
+| Deterministic role-based feature authorization (`team_auth.py`, `atool team authorize`), fail-closed mutations, read-only `--dev`, zero `--force` bypass para sa Developers, at mandatory authz gates sa CLI + lahat ng SDD skills | **Implemented (v0.6.0 / `FEAT-019`)** | Verified sa `team_auth.py`, `roadmap.py`, `frontmatter.py`, `brief.py`, at `tests/test_team_authorization.py`. |
+| Team-Oriented Roadmap engine (`owner`, `priority`, `coordination`/`parallelizable`, `conflict_risks`), bidirectional `roadmap.yaml` ↔ `features/<spec-id>.yaml` owner sync, collaborative `ROADMAP.md`, role-filtered `roadmap next`/`my-work`/`brief`, at pinahusay na `/agentic-roadmap` | **Implemented (v0.6.0 / `FEAT-020` at `FEAT-021`)** | Verified sa `roadmap.py`, `team_board.py`, `brief.py`, `tests/test_team_roadmap.py`, at `tests/test_team_governance_e2e.py`. |
+| Architecture map (`modules`, `shared_resources`, `db_schemas`, `migration_paths`), isolated `docs/team/features/<spec-id>.yaml`, versioned `docs/team/contracts/<id>.md`, contract-first `deps`, boundary `check`, 6-state `BOARD.md` at `integrate` gate | **Implemented (v0.4.0)** | Verified sa `team_boundaries.py`, `team_guards.py`, at `team_board.py`. |
 | Pagsasama ng Team Mode at `atool git` (`auto_branch_per_feature`, GitHub PR reviews, CI checks para sa `atool team validate` at `atool team check`) | **Recommended Workflow** | Gumagana na ngayon gamit ang kasalukuyang `atool team` + `atool git` commands at standard Git hosting (GitHub/GitLab). |
-| Opt-in legacy AI rules importer (`atool migrate --import-rules`) at GitHub Actions PyPI CI pipeline (`PHASE-5`: `P5-S1`, `P5-S2`) | **Planned (`PLANNED` sa roadmap)** | Nakalista sa `docs/roadmap/roadmap.yaml` sa ilalim ng `PHASE-5`; **hindi pa implemented** sa v0.4.0. |
+| Opt-in legacy AI rules importer (`atool migrate --import-rules`) at GitHub Actions PyPI CI pipeline (`PHASE-5`: `P5-S1`, `P5-S2`) | **Planned (`PLANNED` sa roadmap)** | Nakalista sa `docs/roadmap/roadmap.yaml` sa ilalim ng `PHASE-5`; **hindi pa implemented**. |
 | Hosted cloud SaaS dashboard, real-time WebSocket presence, o server-side Git hook enforcement | **Not Implemented / Out of Scope** | Sadyang zero-LLM, local-first, at Git-tracked CLI tool ang `atool` na walang external servers. |
 
 :::tip Susunod na Hakbang

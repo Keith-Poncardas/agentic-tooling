@@ -13,9 +13,12 @@ from agentic_tooling.frontmatter import check_project_state
 from agentic_tooling.paths import ProjectPaths
 from agentic_tooling.roadmap import (
     COMPLETED_SPEC_STATUSES,
+    PRIORITY_RANK,
     VALID_SPEC_STATUSES,
     RoadmapError,
+    detect_concurrent_conflict_risks,
     load_roadmap,
+    resolve_spec_coordination,
     save_roadmap,
     validate_roadmap_data,
 )
@@ -25,6 +28,7 @@ from agentic_tooling.team import (
     list_members,
     resolve_active_developer,
 )
+from agentic_tooling.team_auth import require_authorized
 from agentic_tooling.team_boundaries import (
     list_contracts,
     load_architecture_map,
@@ -89,6 +93,15 @@ def integrate_feature(
     clean_id = spec_id.strip()
     if clean_id not in index:
         raise TeamError(f"Specification '{clean_id}' not found in docs/roadmap/roadmap.yaml.")
+
+    require_authorized(
+        paths,
+        config,
+        action="team.integrate",
+        spec_id=clean_id,
+        force=force,
+        roadmap_data=data,
+    )
 
     phase, spec = index[clean_id]
     current_status = str(spec.get("status", "PLANNED")).strip().upper()
@@ -162,7 +175,7 @@ def integrate_feature(
     spec["integrated_at"] = now
     spec["completed_at"] = spec.get("completed_at") or now
     spec.pop("blocked_reason", None)
-    save_roadmap(paths, data)
+    save_roadmap(paths, data, config=config)
 
     board_path = save_team_board(paths, config)
     return IntegrationResult(
@@ -207,6 +220,7 @@ def build_team_board_data(paths: ProjectPaths, config: dict[str, Any]) -> dict[s
     integration_queue: list[dict[str, Any]] = []
 
     if roadmap_data is not None:
+        conflict_map = detect_concurrent_conflict_risks(roadmap_data, assignments)
         for phase in roadmap_data.get("phases", []):
             phase_id = str(phase.get("id", ""))
             for spec in phase.get("specs", []):
@@ -217,8 +231,16 @@ def build_team_board_data(paths: ProjectPaths, config: dict[str, Any]) -> dict[s
                 display_counts[disp] = display_counts.get(disp, 0) + 1
 
                 assign = assignments.get(sid)
-                owner = assign.owner if assign else ""
+                owner = (
+                    assign.owner
+                    if assign is not None and assign.owner
+                    else str(spec.get("owner") or "").strip().lower()
+                )
                 deps = [str(d).strip() for d in (spec.get("depends_on") or []) if str(d).strip()]
+                priority = str(spec.get("priority") or "").strip().lower()
+                coord_mode, parallelizable = resolve_spec_coordination(spec, assign)
+                coord_notes = str(spec.get("coordination_notes") or "").strip()
+                conflict_risks = list(conflict_map.get(sid, []))
 
                 can_start = st == "PLANNED"
                 blocking_reasons: list[str] = []
@@ -252,6 +274,11 @@ def build_team_board_data(paths: ProjectPaths, config: dict[str, Any]) -> dict[s
                     "display_status": disp,
                     "owner": owner,
                     "module": assign.module if assign else "",
+                    "priority": priority or None,
+                    "coordination": coord_mode,
+                    "parallelizable": parallelizable,
+                    "coordination_notes": coord_notes or None,
+                    "conflict_risks": conflict_risks,
                     "depends_on": deps,
                     "can_start": can_start,
                     "blocking_reasons": blocking_reasons,
@@ -431,6 +458,10 @@ def build_developer_view(
     member = resolution.member
     board = build_team_board_data(paths, config)
     assigned = [f for f in board["features"] if f["owner"] == member.id]
+    actionable_next = sorted(
+        [f for f in assigned if f["status"] == "PLANNED" and f["can_start"]],
+        key=lambda f: PRIORITY_RANK.get(str(f.get("priority") or "").strip().lower(), 4),
+    )
 
     contract_ids: set[str] = set()
     blocking_dependencies: list[dict[str, Any]] = []
@@ -449,14 +480,53 @@ def build_developer_view(
     relevant_contracts = [
         c for c in board["contracts"] if c["id"] in contract_ids or c["owner"] == member.id
     ]
-    return resolution, {
+    view: dict[str, Any] = {
         "developer": member.to_dict(),
         "resolution_source": resolution.source,
         "assigned_features": assigned,
+        "actionable_next": actionable_next,
         "available_shared_resources": board["shared_resources"],
         "relevant_contracts": relevant_contracts,
         "blocking_dependencies": blocking_dependencies,
     }
+    if member.role == "lead":
+        members = list_members(paths)
+        team_distribution: dict[str, dict[str, Any]] = {}
+        for m in members:
+            rows = board["by_developer"].get(m.id, [])
+            team_distribution[m.id] = {
+                "name": m.name,
+                "role": m.role,
+                "total": len(rows),
+                "in_progress": sum(1 for r in rows if r["status"] == "IN PROGRESS"),
+                "planned": sum(1 for r in rows if r["status"] == "PLANNED"),
+                "blocked": sum(1 for r in rows if r["status"] == "BLOCKED"),
+                "implemented": sum(1 for r in rows if r["status"] in COMPLETED_SPEC_STATUSES),
+            }
+        view["lead_overview"] = {
+            "unassigned_backlog": [
+                {
+                    "spec_id": f["spec_id"],
+                    "title": f["title"],
+                    "status": f["status"],
+                    "priority": f["priority"],
+                }
+                for f in board["unassigned"]
+            ],
+            "team_distribution": team_distribution,
+            "conflict_risks": [
+                {
+                    "spec_id": f["spec_id"],
+                    "owner": f["owner"] or None,
+                    "risks": list(f["conflict_risks"]),
+                }
+                for f in board["features"]
+                if f["conflict_risks"]
+                and f["status"] not in COMPLETED_SPEC_STATUSES
+                and f["status"] != "SUPERSEDED"
+            ],
+        }
+    return resolution, view
 
 
 def _index_roadmap(data: dict[str, Any]) -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:

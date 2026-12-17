@@ -1,7 +1,7 @@
 ---
 title: Changelog at Kasaysayan ng Bersyon
-description: Kumpletong version history ng agentic-tooling (atool) mula v0.1.0 hanggang v0.4.0—ano ang nadagdag, nagbago, at paano ligtas na mag-upgrade ang existing users nang walang nasisirang project.
-keywords: [changelog, version history, v0.4.0, v0.3.0, v0.2.0, v0.1.0, upgrade, migration, release notes]
+description: Kumpletong version history ng agentic-tooling (atool) mula v0.1.0 hanggang v0.6.0—ano ang nadagdag, nagbago, at paano ligtas na mag-upgrade ang existing users nang walang nasisirang project.
+keywords: [changelog, version history, v0.6.0, v0.5.0, v0.4.0, v0.3.0, v0.2.0, v0.1.0, upgrade, migration, release notes]
 ---
 
 ## Ligtas na Pag-upgrade ng Existing Projects {#upgrading}
@@ -18,12 +18,49 @@ atool upgrade
 ---output---
 Upgrade complete: 6 updated, 1 added, 0 removed, 22 unchanged, 0 conflict(s).
 Config defaults added to .agentic/config.yaml: workflow.mode, workflow.team.*
-Synced 14 skills across generic, antigravity, claude.
+Synced 15 skills across generic, antigravity, claude.
 ```
 
-:::note Walang Breaking Changes para sa Solo Users sa v0.4.0
-Non-destructive na idinadagdag ng `v0.4.0` ang `workflow.mode: individual` at `workflow.team.*` defaults sa `.agentic/config.yaml`. Mananatiling **zero `docs/team/` files** at **zero dagdag na adapter rules** ang solo projects maliban kung sadyang i-enable mo ang Team Mode gamit ang `atool team init` o `atool team mode team`.
+:::note Walang Breaking Changes para sa Existing Projects sa v0.6.0
+Non-destructive na idinadagdag ng `atool upgrade` ang `workflow.team.preset` at governance defaults sa `.agentic/config.yaml`. Mananatiling **zero `docs/team/` files** at **zero dagdag na adapter rules** ang solo projects, habang awtomatikong pinapanatili ng mga lumang v0.4.0/v0.5.0 Team Mode repo ang `standard` preset nang walang binabagong lumang setting.
 :::
+
+---
+
+## v0.6.0 — Team-Based Agentic Workflow, Role Governance at Collaborative Roadmaps (2026-12-17) {#v0-6-0}
+
+**Highlight:** Inilulunsad ang kumpletong **Team-Based Agentic Development Workflow** (`FEAT-017`–`FEAT-021`): progressive presets (`lite` | `standard` | `strict`), interactive `/agentic-assign-team` onboarding, deterministic na Lead vs. Developer feature authorization sa CLI at lahat ng SDD skills, at collaborative Team-Oriented Roadmaps na may role-filtered actionable views.
+
+### Mga Nadagdag (Added) {#v0-6-0-added}
+- **Team Workflow Presets, Governance Policy Config at Dynamic Enforcement Rules (`FEAT-017`):**
+  - Dinagdag ang `workflow.team.preset` (`lite` default para sa bagong team | `standard` | `strict`) at governance flags (`require_architecture_map`, `require_lead`, `require_email`, `lead_only_completion`, `allow_dev_bug_draft`) na may per-key overrides at non-destructive `atool upgrade` migration (awtomatikong `standard` para sa upgraded v0.4.0 Team Mode repos).
+  - Dinagdag ang `atool team preset <lite|standard|strict>`, `--preset` sa `atool team init`, at `--team-preset` sa `atool init` at `atool migrate`.
+  - Dinagdag ang opsyonal na `docs/team/guidelines.md` (awtomatikong ini-scaffold nang non-destructive sa Team Mode at kasama sa `atool brief` `recommended_read_order`) habang hindi na gumagawa ng blangkong `architecture-map.yaml` sa `lite` preset.
+  - Pinahusay ang dynamic `team-workflow` rule sa lahat ng 6 AI adapters upang isama ang aktibong preset, **Feature Access != Feature Authorization**, Lead Developer vs. Developer authority rules, conditional architecture/integration clauses, at nilalaman ng `docs/team/guidelines.md`.
+- **Interactive `/agentic-assign-team` Skill at Mahigpit na Roster Validation (`FEAT-018`):**
+  - Inilabas ang ika-15 built-in core skill na `/agentic-assign-team` (compiled sa lahat ng 6 adapters kasama ang Antigravity `.agents/workflows/agentic-assign-team.md`) na may interactive clarification, preview confirmation, at Lead-gated edits pagkatapos ng bootstrap.
+  - Pinalakas ang `docs/team/roster.yaml` validation: required unique valid emails, `responsibilities` bawat member, `>= 1` Lead Developer enforcement, awtomatikong member ID derivation, `atool team member update`, at `atool team validate-roster`.
+- **Deterministic Role-Based Feature Authorization at Lead Authority Guards (`FEAT-019`):**
+  - Dinagdag ang zero-LLM `team_auth.py` engine at read-only `atool team authorize <action> [--spec <id>] [--dev <id>] [--json]` na naghihiwalay sa codebase access at feature authorization.
+  - Ipinatupad ang fail-closed identity (`exit 1`) sa lahat ng Team Mode mutations (`ATOOL_DEVELOPER` / `git config user.email` lang; read-only lang ang `--dev`) at zero `--force` bypass para sa mga non-Lead developers.
+  - Ikinabit ang deterministic authorization gates sa `atool team`, `atool roadmap`, `atool check`, `atool approve`, `atool brief --json`, at lahat ng 7 operational SDD skills (`/agentic-feature`, `/agentic-fix`, `/agentic-spec`, `/agentic-plan`, `/agentic-implement`, `/agentic-verify`, `/agentic-team`).
+- **Team-Oriented Roadmap Engine, Collaborative Metadata at Role-Filtered Views (`FEAT-020`):**
+  - Dinagdag ang opsyonal na `owner`, `priority` (`critical|high|medium|low`), `coordination` (`independent|coordinated`), `parallelizable`, `coordination_notes`, at `conflict_risks` sa `docs/roadmap/roadmap.yaml` at `atool roadmap add`, na awtomatikong naka-sync sa isolated `docs/team/features/<spec-id>.yaml`.
+  - Pinahusay ang `atool roadmap render` sa Team Mode para magpakita ng Lead Developer responsibilities, per-Developer assignment tables, unassigned backlog, at explicit + auto-detected concurrent conflict risks habang nananatiling malinis ang Individual Mode `ROADMAP.md`.
+  - Ginawang role- at authorization-aware ang `atool roadmap next [--dev <id>]`, `atool team my-work`, `atool brief --json`, at `/agentic-roadmap` kaya ang nakikita lang ng Developers ay ang kanilang authorized tasks habang kita ng Leads ang buong team distribution.
+- **Multi-Developer E2E Verification at Kumpletong Bilingual Docs Sync (`FEAT-021`):**
+  - Dinagdag ang `tests/test_team_governance_e2e.py` na nagte-test ng `1 Lead + 2 Developers` end-to-end workflows, `git config user.email` resolution, opt-in `allow_dev_bug_draft`, at Individual Mode zero-regression, kasama ang kumpletong `README.md`, `docs/`, at EN/FIL website sync.
+
+---
+
+## v0.5.0 — Opisyal na Bilingual Docs Website at Executive README (2026-12-15) {#v0-5-0}
+
+**Highlight:** Inilulunsad ang opisyal na English + Filipino (Tagalog) documentation website (`website/`) at pinagandang executive `README.md` hub.
+
+### Mga Nadagdag (Added) {#v0-5-0-added}
+- **Opisyal na Bilingual Documentation Website at Executive README (`FEAT-011`–`FEAT-016`, `FIX-002`):**
+  - Dinagdag ang standalone React + Vite + TypeScript + Tailwind CSS v4 documentation SPA sa `website/` (hiwalay sa Python wheel) na may `/en/*` at `/fil/*` routing, instant `Ctrl+K` bilingual search, Light/Dark themes, Mermaid diagrams, at Vercel SPA config.
+  - Ginawang malinis na executive docs hub ang root `README.md` na may automated link validation.
 
 ---
 

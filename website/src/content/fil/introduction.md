@@ -63,7 +63,7 @@ Ginawa ang `agentic-tooling` upang gawing madali ang **Spec-Driven Development (
 Isang pangunahing prinsipyo ng `agentic-tooling` ang **Zero LLM API Keys sa loob ng `atool`**:
 
 - Ang **`atool` (Python CLI)** ang gumagawa ng lahat ng **deterministic** na trabaho sa iyong computer: paggawa ng folders, pag-validate ng YAML, pagkuha ng SHA-256 hash, pagsuri ng roadmap dependencies, pagtakbo ng tests/linters, pagsuri ng Team Mode ownership boundaries, at pag-compile ng adapter files. Naglalabas ito ng malinaw na terminal output at `--json` para sa AI agents.
-- Ang **iyong AI Coding Agent** (Antigravity, Claude Code, Cursor, GitHub Copilot, Gemini CLI, atbp.) ang nagpapatakbo ng **14 built-in `/agentic-*` slash skills** para sa pag-iisip, pag-grill ng requirements, pagsusulat ng spec, pag-code, at pag-verify ng acceptance criteria.
+- Ang **iyong AI Coding Agent** (Antigravity, Claude Code, Cursor, GitHub Copilot, Gemini CLI, atbp.) ang nagpapatakbo ng **15 built-in `/agentic-*` slash skills** para sa pag-iisip, pag-grill ng requirements, pagsusulat ng spec, pag-code, at pag-verify ng acceptance criteria.
 
 :::important
 Dahil hindi kailanman tumatawag ng LLM API ang `atool` nang direkta, **hindi mo kailangang bumili o mag-setup** ng OpenAI, Anthropic, o Gemini API key para ma-install at magamit ang `atool`. Lahat ay tumatakbo sa loob ng AI coding agent na gamit mo na.
@@ -71,10 +71,10 @@ Dahil hindi kailanman tumatawag ng LLM API ang `atool` nang direkta, **hindi mo 
 
 ## Mga Suportadong Development Mode {#development-modes}
 
-Simula sa **v0.4.0**, may dalawang opt-in development mode ang `agentic-tooling` na kinokontrol ng `workflow.mode` sa `.agentic/config.yaml`:
+Simula sa **v0.4.0** at pinahusay ng kumpletong role governance sa **v0.6.0**, may dalawang opt-in development mode ang `agentic-tooling` na kinokontrol ng `workflow.mode` sa `.agentic/config.yaml`:
 
 1. **Individual Mode (`workflow.mode: individual`, default):** Para sa solo developers. Walang ginagawang `docs/team/` folder at walang dagdag na team rules, kaya mananatiling magaan ang repository habang isang spec muna bawat pagkakataon ang ginagawa (may bypass para sa urgent `FIX-*` hotfix). Alamin pa sa [Individual Development](doc:individual-development).
-2. **Team Mode (`workflow.mode: team`, opt-in):** Para sa 2 o higit pang developer o squad. Nagdaragdag ng `docs/team/` (team roster, architectural boundary map, shared component at DB migration ownership, versioned cross-feature contracts, hiwa-hiwalay na per-spec files, at generated `BOARD.md`), nagbibigay-daan sa contract-first parallel work sa magkakaibang owner, at nagpapatupad ng integration gate (`PENDING INTEGRATION` → `INTEGRATION COMPLETED`). Alamin pa sa [Team Development (v0.4.0)](doc:team-development).
+2. **Team Mode (`workflow.mode: team`, opt-in):** Para sa 2 o higit pang developer o squad. Nagdaragdag ng progressive governance presets (`lite` | `standard` | `strict`), interactive `/agentic-assign-team` onboarding, ipinapatupad na Lead Developer vs. Developer feature authorization (`team_auth.py`), collaborative Team-Oriented Roadmaps na may role-filtered queues, plus `docs/team/` boundaries, versioned cross-feature contracts, at 6-state integration gate. Alamin pa sa [Team Development (v0.6.0)](doc:team-development).
 
 ## Mga Suportadong Teknolohiya at Environment {#supported-environments}
 

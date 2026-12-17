@@ -19,7 +19,6 @@ from agentic_tooling.config import (
     validate_config,
 )
 from agentic_tooling.paths import ProjectPaths
-from agentic_tooling.team import resolve_active_developer
 
 runner = CliRunner()
 
@@ -55,11 +54,17 @@ def test_workflow_mode_config_defaults_validation_int_coercion_and_migration(
     cfg = load_config(paths.config_file)
     assert cfg["workflow"]["mode"] == "individual"
     assert cfg["workflow"]["team"] == {
+        "preset": "lite",
         "boundary_enforcement": "warn",
         "allow_parallel_across_owners": True,
         "max_active_per_developer": 1,
-        "require_integration_gate": True,
-        "auto_branch_per_feature": True,
+        "require_integration_gate": False,
+        "auto_branch_per_feature": False,
+        "require_architecture_map": False,
+        "require_lead": True,
+        "require_email": True,
+        "lead_only_completion": False,
+        "allow_dev_bug_draft": False,
     }
 
     # `atool config set` supports workflow.mode, boundary_enforcement, and integer coercion
@@ -279,7 +284,6 @@ def test_developer_identity_resolution_priority_and_fallbacks(
     )
     assert res.exit_code == EXIT_OK, res.output
     root = tmp_path / "id-app"
-    paths = ProjectPaths(root)
     monkeypatch.chdir(root)
     monkeypatch.delenv("ATOOL_DEVELOPER", raising=False)
 
@@ -339,14 +343,11 @@ def test_developer_identity_resolution_priority_and_fallbacks(
     who_bad_env = runner.invoke(app, ["team", "whoami", "--json"])
     assert who_bad_env.exit_code == EXIT_ERROR
 
-    # Direct domain check for duplicate git email disambiguation
+    # Duplicate email is strictly rejected upfront on `atool team member add` (FEAT-018)
     monkeypatch.delenv("ATOOL_DEVELOPER", raising=False)
-    assert (
-        runner.invoke(
-            app,
-            ["team", "member", "add", "dev-a2", "--name", "Alice Clone", "--email", "alice@example.com", "--json"],
-        ).exit_code
-        == EXIT_OK
+    dup_email_res = runner.invoke(
+        app,
+        ["team", "member", "add", "dev-a2", "--name", "Alice Clone", "--email", "alice@example.com", "--json"],
     )
-    with pytest.raises(Exception, match="Multiple roster members match git email"):
-        resolve_active_developer(paths, env={})
+    assert dup_email_res.exit_code == EXIT_ERROR
+    assert "already assigned" in dup_email_res.output

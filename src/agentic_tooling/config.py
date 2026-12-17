@@ -23,6 +23,46 @@ SUPPORTED_GIT_STRATEGIES: tuple[str, ...] = ("gitflow", "github-flow")
 SUPPORTED_GIT_MERGE_MODES: tuple[str, ...] = ("local", "pr")
 SUPPORTED_WORKFLOW_MODES: tuple[str, ...] = ("individual", "team")
 SUPPORTED_BOUNDARY_ENFORCEMENTS: tuple[str, ...] = ("strict", "warn", "off")
+SUPPORTED_TEAM_PRESETS: tuple[str, ...] = ("lite", "standard", "strict")
+
+TEAM_PRESET_PROFILES: dict[str, dict[str, Any]] = {
+    "lite": {
+        "boundary_enforcement": "warn",
+        "allow_parallel_across_owners": True,
+        "max_active_per_developer": 1,
+        "require_integration_gate": False,
+        "auto_branch_per_feature": False,
+        "require_architecture_map": False,
+        "require_lead": True,
+        "require_email": True,
+        "lead_only_completion": False,
+        "allow_dev_bug_draft": False,
+    },
+    "standard": {
+        "boundary_enforcement": "warn",
+        "allow_parallel_across_owners": True,
+        "max_active_per_developer": 1,
+        "require_integration_gate": True,
+        "auto_branch_per_feature": True,
+        "require_architecture_map": True,
+        "require_lead": True,
+        "require_email": True,
+        "lead_only_completion": False,
+        "allow_dev_bug_draft": False,
+    },
+    "strict": {
+        "boundary_enforcement": "strict",
+        "allow_parallel_across_owners": True,
+        "max_active_per_developer": 1,
+        "require_integration_gate": True,
+        "auto_branch_per_feature": True,
+        "require_architecture_map": True,
+        "require_lead": True,
+        "require_email": True,
+        "lead_only_completion": True,
+        "allow_dev_bug_draft": False,
+    },
+}
 
 
 class ConfigError(ValueError):
@@ -41,9 +81,16 @@ def default_config(
     branch_per_spec: bool = False,
     git_workflow_enabled: bool = False,
     workflow_mode: str = "individual",
+    team_preset: str = "lite",
     commands: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Return a clean default `.agentic/config.yaml` dictionary."""
+    clean_preset = str(team_preset or "lite").strip().lower() or "lite"
+    if clean_preset not in SUPPORTED_TEAM_PRESETS:
+        raise ConfigError(
+            f"Unsupported team preset '{team_preset}'. "
+            f"Supported: {', '.join(SUPPORTED_TEAM_PRESETS)}"
+        )
     agents = list(enabled_agents) if enabled_agents is not None else ["antigravity", "claude"]
     cmds = {
         "test": "",
@@ -81,11 +128,8 @@ def default_config(
                 "allow_parallel_specs": False,
             },
             "team": {
-                "boundary_enforcement": "warn",
-                "allow_parallel_across_owners": True,
-                "max_active_per_developer": 1,
-                "require_integration_gate": True,
-                "auto_branch_per_feature": True,
+                "preset": clean_preset,
+                **deepcopy(TEAM_PRESET_PROFILES[clean_preset]),
             },
             "git": {
                 "enabled": git_workflow_enabled,
@@ -149,9 +193,28 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
         )
     merged["workflow"]["mode"] = workflow_mode
 
-    team_cfg = merged["workflow"].get("team")
-    if not isinstance(team_cfg, dict):
-        team_cfg = {}
+    raw_workflow = data.get("workflow") if isinstance(data.get("workflow"), dict) else {}
+    raw_team = raw_workflow.get("team") if isinstance(raw_workflow.get("team"), dict) else {}
+
+    if "preset" in raw_team and raw_team.get("preset") is not None:
+        team_preset = str(raw_team.get("preset", "")).strip().lower()
+    elif raw_team.get("require_integration_gate") is True:
+        # Preserve v0.4.0 upgraded Team Mode repositories as `standard`.
+        team_preset = "standard"
+    else:
+        team_preset = "lite"
+
+    if team_preset not in SUPPORTED_TEAM_PRESETS:
+        raise ConfigError(
+            f"Unsupported team preset '{raw_team.get('preset', team_preset)}'. "
+            f"Supported: {', '.join(SUPPORTED_TEAM_PRESETS)}"
+        )
+
+    team_cfg = deepcopy(TEAM_PRESET_PROFILES[team_preset])
+    for key, val in raw_team.items():
+        if key != "preset":
+            team_cfg[key] = val
+
     enforcement = (
         str(team_cfg.get("boundary_enforcement", "warn") or "warn").strip().lower()
     )
@@ -172,13 +235,19 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
     if max_active < 1:
         raise ConfigError("'workflow.team.max_active_per_developer' must be an integer >= 1.")
     merged["workflow"]["team"] = {
+        "preset": team_preset,
         "boundary_enforcement": enforcement,
         "allow_parallel_across_owners": bool(
             team_cfg.get("allow_parallel_across_owners", True)
         ),
         "max_active_per_developer": max_active,
-        "require_integration_gate": bool(team_cfg.get("require_integration_gate", True)),
-        "auto_branch_per_feature": bool(team_cfg.get("auto_branch_per_feature", True)),
+        "require_integration_gate": bool(team_cfg.get("require_integration_gate", False)),
+        "auto_branch_per_feature": bool(team_cfg.get("auto_branch_per_feature", False)),
+        "require_architecture_map": bool(team_cfg.get("require_architecture_map", False)),
+        "require_lead": bool(team_cfg.get("require_lead", True)),
+        "require_email": bool(team_cfg.get("require_email", True)),
+        "lead_only_completion": bool(team_cfg.get("lead_only_completion", False)),
+        "allow_dev_bug_draft": bool(team_cfg.get("allow_dev_bug_draft", False)),
     }
 
     paradigm = str(merged["workflow"]["database"].get("paradigm", "auto")).strip().lower()
@@ -324,11 +393,34 @@ def get_config_value(data: dict[str, Any], dotted_key: str) -> Any:
     return cursor
 
 
+def apply_team_preset(data: dict[str, Any], preset: str) -> dict[str, Any]:
+    """Return a validated copy of `data` with `workflow.team` reset to the named preset profile."""
+    norm_preset = str(preset or "").strip().lower()
+    if norm_preset not in SUPPORTED_TEAM_PRESETS:
+        raise ConfigError(
+            f"Unsupported team preset '{preset}'. "
+            f"Supported: {', '.join(SUPPORTED_TEAM_PRESETS)}"
+        )
+    updated = deepcopy(data)
+    workflow = updated.setdefault("workflow", {})
+    if not isinstance(workflow, dict):
+        workflow = {}
+        updated["workflow"] = workflow
+    workflow["team"] = {
+        "preset": norm_preset,
+        **deepcopy(TEAM_PRESET_PROFILES[norm_preset]),
+    }
+    return validate_config(updated)
+
+
 def set_config_value(data: dict[str, Any], dotted_key: str, raw_value: str) -> dict[str, Any]:
     """Return a validated copy of `data` with `dotted_key` updated to `raw_value`."""
     parts = [p for p in dotted_key.split(".") if p]
     if not parts:
         raise ConfigError("Config key must not be empty.")
+
+    if parts == ["workflow", "team", "preset"]:
+        return apply_team_preset(data, raw_value)
 
     updated = deepcopy(data)
     cursor: Any = updated

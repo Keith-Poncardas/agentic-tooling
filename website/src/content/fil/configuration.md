@@ -12,7 +12,7 @@ Puwede mong i-edit ang `.agentic/config.yaml` nang direkta sa iyong editor at pa
 
 ## Kumpletong Schema at Defaults {#full-schema}
 
-Narito ang eksaktong v0.4.0 schema mula sa `src/agentic_tooling/config.py`:
+Narito ang eksaktong v0.6.0 schema mula sa `src/agentic_tooling/config.py`:
 
 ```yaml title=".agentic/config.yaml"
 project:
@@ -36,11 +36,17 @@ workflow:
   roadmap:
     allow_parallel_specs: false
   team:
+    preset: lite                      # lite (default) | standard | strict
     boundary_enforcement: warn        # strict | warn | off
     allow_parallel_across_owners: true
     max_active_per_developer: 1
-    require_integration_gate: true
-    auto_branch_per_feature: true
+    require_integration_gate: false   # false sa lite; true sa standard/strict
+    auto_branch_per_feature: false    # false sa lite; true sa standard/strict
+    require_architecture_map: false   # false sa lite; true sa standard/strict
+    require_lead: true                # nangangailangan ng >= 1 Lead Developer sa roster
+    require_email: true               # nangangailangan ng unique valid email bawat member
+    lead_only_completion: false       # true sa strict (Lead-only roadmap complete)
+    allow_dev_bug_draft: false        # payagan ang Developers na mag-draft ng FIX-NNN para sa Lead triage
   git:
     enabled: false               # Opt-in Git Workflow at Release Management
     strategy: gitflow            # gitflow (main + develop) | github-flow (main only)
@@ -83,7 +89,7 @@ commands:
 
 | Key | Default | Pinapayagang Halaga at Paliwanag |
 |---|---|---|
-| `workflow.mode` | `individual` | `individual` (magaan na solo default, walang `docs/team/`) o `team` (ina-activate ang v0.4.0 Team Mode at dynamic `team-workflow` rule). |
+| `workflow.mode` | `individual` | `individual` (magaan na solo default, walang `docs/team/`) o `team` (ina-activate ang v0.6.0 Team Mode at dynamic `team-workflow` rule). |
 | `workflow.database.enabled` | `true` | Gawing `false` para sa mga proyektong walang database (CLI tools, libraries, static sites) upang mamarkahang `not-applicable` ang Phase 4a. |
 | `workflow.database.paradigm` | `auto` | `auto`, `relational`, `document`, o `hybrid`. Gabay para sa `/agentic-db`. |
 | `workflow.design.enabled` | `true` | Gawing `false` para sa mga proyektong walang UI upang mamarkahang `not-applicable` ang Phase 4b. |
@@ -93,13 +99,19 @@ commands:
 
 ### `workflow.team` (Aktibo Kapag `workflow.mode: team`) {#section-workflow-team}
 
-| Key | Default | Paliwanag |
+| Key | Default (`lite`) | Paliwanag |
 |---|---|---|
-| `workflow.team.boundary_enforcement` | `warn` | `strict` (exit `1` agad sa kahit anong boundary violation), `warn` (exit `2` sa `dev`/`check`, strict exit `1` sa `verify`/`integrate` maliban kung may `--override`), o `off`. |
+| `workflow.team.preset` | `lite` | Progressive Team Mode profile: `lite` (magaan na role-governed team workflow), `standard` (buong v0.4.0 boundaries, architecture map at integration gate), o `strict` (strict boundaries + Lead-only completion). Ina-apply ng `atool team preset <name>` o `atool config set workflow.team.preset <name>` ang profile defaults habang puwede pa ring i-override ang indibidwal na flags. Awtomatikong `standard` ang mga na-upgrade na v0.4.0 Team Mode repos. |
+| `workflow.team.boundary_enforcement` | `warn` | `strict` (exit `1` agad sa kahit anong boundary violation; default sa `strict` preset), `warn` (exit `2` sa `dev`/`check`, strict exit `1` sa `verify`/`integrate` maliban kung may `--override`), o `off`. |
 | `workflow.team.allow_parallel_across_owners` | `true` | Nagbibigay-daan sa magkakaibang developer na sabay magkaroon ng `IN PROGRESS` spec sa Team Mode habang pinipigilan ang magkaparehong trabaho. |
 | `workflow.team.max_active_per_developer` | `1` | Pinakamaraming sabay na `IN PROGRESS` feature spec bawat developer (minimum `1`). |
-| `workflow.team.require_integration_gate` | `true` | Awtomatikong nagpapadala ng na-verify na Team Mode features na may dependencies, contracts, o integration points sa `PENDING INTEGRATION` hanggang pumasa sa `atool team integrate <spec>`. |
-| `workflow.team.auto_branch_per_feature` | `true` | Nakikipag-ugnayan sa `workflow.git` para sa per-feature branch naming kapag naka-enable din ang Git workflow. |
+| `workflow.team.require_integration_gate` | `false` (`true` sa `standard`/`strict`) | Awtomatikong nagpapadala ng na-verify na Team Mode features na may dependencies, contracts, o integration points sa `PENDING INTEGRATION` hanggang pumasa sa `atool team integrate <spec>`. |
+| `workflow.team.auto_branch_per_feature` | `false` (`true` sa `standard`/`strict`) | Nakikipag-ugnayan sa `workflow.git` para sa per-feature branch naming kapag naka-enable din ang Git workflow. |
+| `workflow.team.require_architecture_map` | `false` (`true` sa `standard`/`strict`) | Kumokontrol kung gagawin ang `docs/team/architecture-map.yaml` sa init at i-che-check sa `atool check`. |
+| `workflow.team.require_lead` | `true` | Governance policy na nangangailangan ng kahit isang `lead` member sa `docs/team/roster.yaml`. |
+| `workflow.team.require_email` | `true` | Governance policy na nangangailangan ng unique at valid na email address bawat miyembro ng roster. |
+| `workflow.team.lead_only_completion` | `false` (`true` sa `strict`) | Kapag `true`, Lead Developer lang ang puwedeng magpatakbo ng `atool roadmap complete <spec-id>`. |
+| `workflow.team.allow_dev_bug_draft` | `false` | Kapag `true`, puwedeng mag-draft ang Developers ng `FIX-NNN` bug report (`status: draft`) para sa Lead triage; kapag `false`, Lead-assigned ang mga bug fix. |
 
 ### `workflow.git` (Opsyonal na Git Workflow at Releases) {#section-workflow-git}
 
@@ -175,4 +187,4 @@ Ang mga dati mong setting sa `.agentic/config.yaml` ay **hindi kailanman ino-ove
 
 ## Mga Susunod na Babasahin {#next-steps}
 
-Tingnan kung paano gumagana ang lahat ng setting na ito sa solo at team projects sa [Buod ng mga Development Workflow](doc:development-workflows), [Individual Mode](doc:individual-development), at [Team Mode (v0.4.0)](doc:team-development).
+Tingnan kung paano gumagana ang lahat ng setting na ito sa solo at team projects sa [Buod ng mga Development Workflow](doc:development-workflows), [Individual Mode](doc:individual-development), at [Team Mode (v0.6.0)](doc:team-development).

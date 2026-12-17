@@ -560,8 +560,11 @@ def check_project_state(
                             if c_up is not None and c_up.exists:
                                 _check_upstream_hash(state, u_key, c_up, findings)
         if team_mode:
+            require_arch_map = bool(
+                config.get("workflow", {}).get("team", {}).get("require_architecture_map", False)
+            )
             if arch_state is not None and arch_state.exists:
-                if arch_state.status != "approved":
+                if require_arch_map and arch_state.status != "approved":
                     findings.append(
                         CheckFinding(
                             "warn",
@@ -570,11 +573,12 @@ def check_project_state(
                             f"docs/team/architecture-map.yaml status is '{arch_state.status or 'unset'}' (expected 'approved').",
                         )
                     )
-                _check_upstream_hash(arch_state, "project_context", ctx_state, findings)
-                if db_active and db_state.exists:
-                    _check_upstream_hash(arch_state, "database", db_state, findings)
-                if design_active and design_state.exists:
-                    _check_upstream_hash(arch_state, "design", design_state, findings)
+                if require_arch_map or arch_state.status == "approved":
+                    _check_upstream_hash(arch_state, "project_context", ctx_state, findings)
+                    if db_active and db_state.exists:
+                        _check_upstream_hash(arch_state, "database", db_state, findings)
+                    if design_active and design_state.exists:
+                        _check_upstream_hash(arch_state, "design", design_state, findings)
             for cid, c_state in sorted(contract_states.items()):
                 if c_state.status != "approved":
                     findings.append(
@@ -588,6 +592,9 @@ def check_project_state(
                 _check_upstream_hash(c_state, "project_context", ctx_state, findings)
                 if arch_state is not None and arch_state.exists:
                     _check_upstream_hash(c_state, "architecture_map", arch_state, findings)
+
+    if team_mode and norm_phase in {"roadmap", "feature", "fix", "spec", "plan", "implement", "verify"}:
+        _check_team_phase_authorization(paths, config, norm_phase, spec_id, findings)
 
     return CheckReport(phase=norm_phase, artifacts=artifacts, findings=findings)
 
@@ -647,6 +654,25 @@ def approve_artifact(
         )
     if status not in VALID_STATUSES:
         raise ArtifactError(f"Invalid status '{status}'.")
+
+    from agentic_tooling.team_auth import require_authorized
+
+    if norm_artifact in {
+        "project-context",
+        "database",
+        "design",
+        "roadmap",
+        "architecture-map",
+        "contract",
+        "batch",
+    }:
+        require_authorized(
+            paths,
+            config,
+            action="approve.project",
+            spec_id=spec_id,
+            force=force,
+        )
 
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     upstream = compute_current_upstream_hashes(paths, config)
@@ -853,6 +879,15 @@ def approve_artifact(
             f"ID is required when approving a {norm_artifact} (e.g., 'atool approve {norm_artifact} {example}')."
         )
 
+    if norm_artifact in {"spec", "fix"}:
+        require_authorized(
+            paths,
+            config,
+            action="spec.approve",
+            spec_id=spec_id,
+            force=force,
+        )
+
     if norm_artifact == "batch":
         target_md = paths.find_batch_file(spec_id)
         if target_md is None:
@@ -971,6 +1006,49 @@ def _read_feature_contract_ids(paths: ProjectPaths, spec_id: str) -> list[str]:
                 if clean and clean not in ids:
                     ids.append(clean)
     return ids
+
+
+def _check_team_phase_authorization(
+    paths: ProjectPaths,
+    config: dict[str, Any],
+    norm_phase: str,
+    spec_id: str | None,
+    findings: list[CheckFinding],
+) -> None:
+    from agentic_tooling.team_auth import authorize_action
+
+    clean_spec = str(spec_id or "").strip() or None
+    auth_action: str | None = None
+    if norm_phase == "feature":
+        auth_action = "spec.draft" if clean_spec else "roadmap.create_feature"
+    elif norm_phase == "fix":
+        auth_action = "spec.draft" if clean_spec else "roadmap.create_fix"
+    elif norm_phase == "roadmap":
+        auth_action = "approve.project"
+    elif norm_phase == "spec" and clean_spec:
+        auth_action = "spec.draft"
+    elif norm_phase == "plan" and clean_spec:
+        auth_action = "spec.plan"
+    elif norm_phase == "implement" and clean_spec:
+        auth_action = "spec.implement"
+    elif norm_phase == "verify" and clean_spec:
+        auth_action = "spec.verify"
+
+    if auth_action is None:
+        return
+
+    decision = authorize_action(
+        paths,
+        config,
+        action=auth_action,
+        spec_id=clean_spec,
+        allow_explicit_dev=False,
+    )
+    if not decision.allowed:
+        msg = decision.reason
+        if decision.hint:
+            msg = f"{msg} {decision.hint}"
+        findings.append(CheckFinding("error", "team-auth", decision.code, msg))
 
 
 def _check_team_spec_contracts_and_drift(

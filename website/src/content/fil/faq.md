@@ -67,3 +67,15 @@ Awtomatikong `not-applicable` ang lalabas para sa disabled phases sa `atool stat
 ### Paano magpalit sa pagitan ng English at Filipino sa documentation website na ito? {#language-switch}
 
 I-click lang ang **`EN | FIL`** switcher sa header sa itaas anumang oras. Mananatili ka sa parehong pahina at section anchor (`#...`), at tatandaan ng browser (`localStorage`) ang pinili mo. Puwede ka ring mag-search gamit ang English CLI commands tulad ng `atool team check` o `boundary` kahit naka-Filipino mode ka!
+
+---
+
+## Team Governance at Role Authorization (v0.6.0) {#team-governance-faq}
+
+### Bakit nababasa ng Developer ang lahat ng spec sa Git pero hinaharang kapag susubukang i-implement ang isa? {#faq-access-vs-authorization}
+
+Sa **Team Mode (`v0.6.0`)**, sadyang magkahiwalay ang codebase access at feature authorization. Nababasa ng lahat ng miyembro ang codebase at specs, pero tanging **Lead Developer (`role: lead`)** lang ang puwedeng gumawa ng bagong features, mag-approve ng specs/roadmaps, o mag-assign ng ownership (`atool team assign`). Ang mga Developer ay puwede lang mag-start, mag-implement, o mag-verify ng specs na tahasang naka-assign sa kanila—at hindi makakadaan gamit ang `--force`. Patakbuhin ang `atool roadmap next` o `atool team my-work` para makita ang authorized tasks mo lang.
+
+### Kailan gagamitin ang `/agentic-assign-team` kumpara sa `/agentic-team`? {#faq-assign-team-vs-team-skill}
+
+Gamitin ang **`/agentic-assign-team`** para mag-onboard o mag-update ng team roster (`docs/team/roster.yaml`) gamit ang natural na utos—interactive nitong nililinaw ang kulang na emails, roles, at responsibilities, tinitiyak ang `>= 1` Lead Developer, at nagse-save lang pagkatapos ng kumpirmasyon. Gamitin ang **`/agentic-team`** para sa tuloy-tuloy na Team Mode operations: pagpalit ng presets (`lite` | `standard` | `strict`), pag-set ng `architecture-map.yaml`, paggawa ng contracts, pag-assign ng specs, pagtingin sa `BOARD.md`, at pagpapatakbo ng integration gates.

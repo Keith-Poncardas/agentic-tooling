@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import re
 from dataclasses import dataclass, field
@@ -680,19 +681,52 @@ def assign_feature(
         )
 
     saved_path = save_feature_assignment(paths, candidate)
+    from agentic_tooling.roadmap import RoadmapError, sync_roadmap_owner
+
+    with contextlib.suppress(RoadmapError):
+        sync_roadmap_owner(paths, config, clean_spec_id, norm_owner)
     return candidate, report, saved_path
 
 
-def unassign_feature(paths: ProjectPaths, spec_id: str) -> Path:
-    """Remove `docs/team/features/<spec-id>.yaml`."""
-    file_path = feature_assignment_path(paths, spec_id)
-    if not file_path.is_file():
+def unassign_feature(
+    paths: ProjectPaths,
+    spec_id: str,
+    *,
+    config: dict[str, Any] | None = None,
+) -> Path:
+    """Remove `docs/team/features/<spec-id>.yaml` and clear `spec.owner` in `roadmap.yaml`."""
+    from agentic_tooling.roadmap import RoadmapError, load_roadmap, sync_roadmap_owner
+
+    clean_id = spec_id.strip()
+    file_path = feature_assignment_path(paths, clean_id)
+    removed_file = False
+    if file_path.is_file():
+        file_path.unlink()
+        removed_file = True
+
+    had_roadmap_owner = False
+    if paths.roadmap_yaml_file.is_file():
+        try:
+            rm_data = load_roadmap(paths)
+            for phase in rm_data.get("phases", []):
+                for spec in phase.get("specs", []):
+                    if str(spec.get("id", "")).strip() == clean_id and str(
+                        spec.get("owner") or ""
+                    ).strip():
+                        had_roadmap_owner = True
+                        break
+        except RoadmapError:
+            had_roadmap_owner = False
+
+    if not removed_file and not had_roadmap_owner:
         raise TeamError(
-            f"No team feature assignment found for '{spec_id}' "
+            f"No team feature assignment found for '{clean_id}' "
             f"({file_path.relative_to(paths.root).as_posix()})."
         )
-    file_path.unlink()
-    return file_path
+
+    with contextlib.suppress(RoadmapError):
+        sync_roadmap_owner(paths, config, clean_id, None)
+    return file_path if removed_file else paths.roadmap_yaml_file
 
 
 def validate_team_boundaries(

@@ -14,6 +14,7 @@ Adopt the **Implementation Engineer** role (`.agentic/core/agents/implementation
    ```bash
    atool check --phase implement --spec <id> --json
    ```
+   - **Team Mode Authorization Gate (`workflow.mode: team`):** Also run `atool team authorize spec.implement --spec <id> --json`. If exit code is `1` (unresolved identity, unassigned feature, or feature assigned to another developer), **stop immediately and refuse to write any code**. Clearly explain why the request is unauthorized: codebase/spec access does not grant permission to implement unassigned or another developer's features—only the Lead Developer can assign or reassign `<id>`. Never attempt to bypass authorization with `--force`.
    - **Hard Gate:** If exit code is `2` because `spec.md` / `fix.md` is still `status: draft` or has unresolved `## Open Questions & Ambiguities`, **do not write code**. Direct the developer to run `/agentic-grill <id>` first.
 3. Read `.agentic/config.yaml`, `docs/design/design-system.md` & `docs/design/tokens.json` (if UI-scoped), `.agentic/memory/conventions.md`, `.agentic/memory/decisions.md`, and detect the approved workspace shape under `specs/<id>-*/`:
    - **Full-SDD Spec (`spec.md` + `plan.md` + `tasks.md`):** Follow `tasks.md` sequentially and check off `- [x]` items in `tasks.md`.

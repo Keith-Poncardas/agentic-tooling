@@ -1,8 +1,8 @@
 ---
 artifact: project-context
 status: approved
-version: 4
-updated_at: '2026-12-15T14:51:52Z'
+version: 5
+updated_at: '2026-12-17T07:12:36Z'
 ---
 
 # Project Context — `agentic-tooling` (`atool`)
@@ -33,7 +33,7 @@ Its purpose is to eliminate the repetitive work of wiring up agent rules, slash-
 ## 3. Target Users & Roles
 
 - **Solo Developers & Indie Builders:** Want repeatable SDD structure and plug-and-play installation (`install.ps1`, `install.sh`, `uvx`) across personal greenfield and existing projects.
-- **Engineering Teams Using Multiple AI IDEs/CLIs:** Need one canonical `.agentic/` source compiled consistently across Antigravity, Claude Code, Cursor, GitHub Copilot, and Gemini CLI without clobbering team-specific `CLAUDE.md` or `AGENTS.md` content, plus optional **Team Mode** for architectural feature isolation, contract-first parallelism, ownership boundaries, and centralized integration tracking across multiple developers or squads.
+- **Engineering Teams Using Multiple AI IDEs/CLIs:** Need one canonical `.agentic/` source compiled consistently across Antigravity, Claude Code, Cursor, GitHub Copilot, and Gemini CLI without clobbering team-specific `CLAUDE.md` or `AGENTS.md` content, plus optional **Team Mode** for progressive team workflow governance, interactive role onboarding (`/agentic-assign-team`), enforced Lead Developer vs. Developer feature authorization, collaborative team-oriented roadmaps, architectural feature isolation, contract-first parallelism, and centralized integration tracking across multiple developers or squads.
 - **AI Coding Agents (Secondary Consumers):** Consume deterministic `--json` outputs (`atool check`, `atool brief`, `atool migrate`, `atool verify`, `atool status`) and standardized YAML frontmatter to stay anchored to approved architecture and conventions.
 
 ## 4. Core Features & Business Rules
@@ -65,9 +65,12 @@ Its purpose is to eliminate the repetitive work of wiring up agent rules, slash-
    - 100% opt-in (`workflow.git.enabled: false` default; enable via `--git-workflow` or `atool config set workflow.git.enabled true`).
    - Deterministic guard rails (`atool git status`, `preflight`) distinguishing `local-only` vs `remote-connected` repos, blocking dirty-tree switches, unborn-repo mutations, and missing-remote pushes.
    - Standardized branching (`atool git start`, `init-branches` with `gitflow` default & `github-flow` option), Conventional Commits (`atool git commit` with lightweight `lint`/`typecheck` checks), SemVer releases (`atool git version`, `merge`, `release`, `push` with manifest + `CHANGELOG.md` sync, conflict-safe `git merge --abort`, hotfix back-merge, and optional PR mode), opt-in deployment prep (`atool git deploy-prep`, never auto-deploying), and dynamic `git-workflow` adapter rules.
-8. **Optional Multi-Developer & Team Development Mode (`workflow.mode: individual | team`, `atool team` + `/agentic-team`):**
-   - 100% opt-in (`workflow.mode: individual` default keeps solo workflows zero-overhead; enable via `--mode team` / `--team` on `init`/`migrate` or `atool team mode team`).
-   - Hybrid low-conflict canonical storage under `docs/team/` (`roster.yaml`, `architecture-map.yaml`, `contracts/<id>.md`, isolated `features/<spec-id>.yaml`) deterministically aggregated into `docs/team/BOARD.md` and `docs/roadmap/ROADMAP.md`.
+8. **Optional Multi-Developer & Team Development Mode (`workflow.mode: individual | team`, `atool team`, `/agentic-team` & `/agentic-assign-team`):**
+   - 100% opt-in (`workflow.mode: individual` default keeps solo workflows zero-overhead; enable via `--mode team` / `--team` on `init`/`migrate` or `atool team mode team`) with progressive `workflow.team.preset` profiles (`lite` default for new teams / `standard` / `strict`) and optional `docs/team/guidelines.md`.
+   - Hybrid low-conflict canonical storage under `docs/team/` (`roster.yaml`, `architecture-map.yaml`, `contracts/<id>.md`, isolated `features/<spec-id>.yaml`, optional `guidelines.md`) deterministically aggregated into `docs/team/BOARD.md` and `docs/roadmap/ROADMAP.md`.
+   - Interactive `/agentic-assign-team` skill with required format-validated unique emails, `responsibilities`, `>= 1` Lead Developer enforcement, and Lead-gated roster mutations after initial bootstrap.
+   - Deterministic zero-LLM role-based feature authorization separating codebase access from feature authorization: fail-closed identity on Team Mode mutations (`git config user.email` / `ATOOL_DEVELOPER`, with `--dev` restricted to read-only views), non-bypassable non-Lead blocks, Lead Developer authority over feature creation/assignments/approvals, and Developer execution scoped strictly to explicitly assigned specs.
+   - Team-oriented roadmaps (`docs/roadmap/roadmap.yaml` planning metadata `owner`, `priority`, `coordination`/`parallelizable`, `conflict_risks` synced with isolated `docs/team/features/<spec-id>.yaml`) rendered into Lead + per-Developer views in `ROADMAP.md` with role-filtered actionable queues in `atool roadmap next`, `atool team my-work`, and `atool brief --json`.
    - Architectural feature boundaries, shared component & DB schema/migration ownership governance, SHA-256 contract drift locks, configurable boundary enforcement (`strict | warn | off`), contract-first parallel spec execution across distinct developers, extended integration lifecycle (`PENDING INTEGRATION`, `INTEGRATION COMPLETED` gated on `specs/<id>/integration.md`), unified `/agentic-team` skill, and dynamic `team-workflow` adapter rule auto-pruned in Individual Mode.
 9. **Verification, Memory & Custom Skills (`atool verify`, `atool memory`, `atool skill`):**
    - `atool verify` executes configured `test`, `lint`, `typecheck`, and `build` commands with structured pass/fail output.

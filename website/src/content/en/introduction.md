@@ -63,7 +63,7 @@ Building software with AI coding agents is fast, but without structure it common
 A core design principle of `agentic-tooling` is **Zero LLM API Keys inside `atool`**:
 
 - **`atool` (Python CLI)** handles all **deterministic** work locally on your computer: creating folders, validating YAML, computing SHA-256 hashes, checking roadmap dependency graphs, running tests/linters, checking Team Mode ownership boundaries, and compiling adapter files. It outputs both human-friendly terminal tables and machine-readable `--json` for AI agents.
-- **Your AI Coding Agent** (Antigravity, Claude Code, Cursor, GitHub Copilot, Gemini CLI, etc.) executes the **14 built-in `/agentic-*` slash skills** for reasoning, asking grilling questions, writing specs, authoring code, and reviewing acceptance evidence.
+- **Your AI Coding Agent** (Antigravity, Claude Code, Cursor, GitHub Copilot, Gemini CLI, etc.) executes the **15 built-in `/agentic-*` slash skills** for reasoning, asking grilling questions, writing specs, authoring code, and reviewing acceptance evidence.
 
 :::important
 Because `atool` never calls any LLM API directly, you **do not** need to buy or configure OpenAI, Anthropic, or Gemini API keys to install or run `atool`. Everything runs inside the AI coding agent you already use.
@@ -71,10 +71,10 @@ Because `atool` never calls any LLM API directly, you **do not** need to buy or 
 
 ## Supported Development Modes {#development-modes}
 
-Starting in **v0.4.0**, `agentic-tooling` offers two opt-in development modes controlled by `workflow.mode` in `.agentic/config.yaml`:
+Starting in **v0.4.0** and upgraded with full role governance in **v0.6.0**, `agentic-tooling` offers two opt-in development modes controlled by `workflow.mode` in `.agentic/config.yaml`:
 
 1. **Individual Mode (`workflow.mode: individual`, default):** Built for solo developers. Creates zero `docs/team/` files and zero team rules, keeping your repository clean and lightweight while enforcing sequential one-spec-at-a-time focus (with hotfix `FIX-*` bypass). Learn more in [Individual Development](doc:individual-development).
-2. **Team Mode (`workflow.mode: team`, opt-in):** Built for 2+ developers or squads. Adds `docs/team/` (team roster, architectural boundary map, shared component & DB migration ownership, versioned cross-feature contracts, isolated per-spec state files, and generated `BOARD.md`), enables contract-first parallel work across distinct owners, and enforces a dedicated integration gate (`PENDING INTEGRATION` → `INTEGRATION COMPLETED`). Learn more in [Team Development (v0.4.0)](doc:team-development).
+2. **Team Mode (`workflow.mode: team`, opt-in):** Built for 2+ developers or squads. Adds progressive governance presets (`lite` | `standard` | `strict`), interactive `/agentic-assign-team` onboarding, enforced Lead Developer vs. Developer feature authorization (`team_auth.py`), collaborative Team-Oriented Roadmaps with role-filtered actionable queues, plus `docs/team/` architectural boundaries, versioned cross-feature contracts, and a 6-state integration gate. Learn more in [Team Development (v0.6.0)](doc:team-development).
 
 ## Supported Technologies & Environments {#supported-environments}
 

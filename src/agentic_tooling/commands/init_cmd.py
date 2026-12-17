@@ -13,6 +13,7 @@ from agentic_tooling.adapters import sync_all_adapters
 from agentic_tooling.commands._output import console, emit_json, fail, is_interactive_tty
 from agentic_tooling.config import (
     SUPPORTED_AGENTS,
+    SUPPORTED_TEAM_PRESETS,
     SUPPORTED_WORKFLOW_MODES,
     ConfigError,
     default_config,
@@ -88,6 +89,13 @@ def init_command(
             help="Shorthand for '--mode team' to enable multi-developer Team Mode.",
         ),
     ] = False,
+    team_preset: Annotated[
+        str | None,
+        typer.Option(
+            "--team-preset",
+            help=f"Team Mode governance preset ({' | '.join(SUPPORTED_TEAM_PRESETS)}, default: lite).",
+        ),
+    ] = None,
     no_git: Annotated[
         bool,
         typer.Option("--no-git", help="Skip Git repository initialization."),
@@ -122,6 +130,16 @@ def init_command(
     if team and normalized_mode == "individual":
         fail("Pass either --mode individual OR --team, not both.", as_json=as_json)
 
+    normalized_team_preset = team_preset.strip().lower() if team_preset is not None else None
+    if (
+        normalized_team_preset is not None
+        and normalized_team_preset not in SUPPORTED_TEAM_PRESETS
+    ):
+        fail(
+            f"Unsupported team preset '{team_preset}'. Supported: {', '.join(SUPPORTED_TEAM_PRESETS)}",
+            as_json=as_json,
+        )
+
     if here:
         root = Path.cwd().resolve()
     elif target_dir:
@@ -149,6 +167,7 @@ def init_command(
     preferred_design_skill = (design_skill or "").strip()
     use_branch_per_spec = branch_per_spec
     workflow_mode = "team" if team else (normalized_mode or "individual")
+    resolved_team_preset = normalized_team_preset or "lite"
     detected_commands = detect_project_commands(root)
 
     if interactive:
@@ -159,6 +178,12 @@ def init_command(
                 "Development mode",
                 choices=list(SUPPORTED_WORKFLOW_MODES),
                 default="individual",
+            )
+        if workflow_mode == "team" and normalized_team_preset is None:
+            resolved_team_preset = Prompt.ask(
+                "Team workflow preset",
+                choices=list(SUPPORTED_TEAM_PRESETS),
+                default="lite",
             )
         if selected_agents is None:
             raw_agents = Prompt.ask(
@@ -196,6 +221,7 @@ def init_command(
             branch_per_spec=use_branch_per_spec,
             git_workflow_enabled=git_workflow,
             workflow_mode=workflow_mode,
+            team_preset=resolved_team_preset,
             commands=detected_commands,
         )
         config = save_config(paths.config_file, config)
@@ -205,7 +231,7 @@ def init_command(
     # Scaffold user-owned directories & starters (non-destructive on brownfield)
     scaffold_project_directories(paths)
     if config["workflow"]["mode"] == "team":
-        ensure_team_workspace(paths, seed_from_git=False)
+        ensure_team_workspace(paths, seed_from_git=False, config=config)
     core_hashes = install_core_assets(paths, overwrite=True)
 
     manifest = load_manifest(paths)
@@ -224,6 +250,7 @@ def init_command(
         "root": root.as_posix(),
         "project_name": project_name,
         "workflow_mode": config["workflow"]["mode"],
+        "team_preset": config["workflow"]["team"]["preset"],
         "enabled_agents": config["agents"]["enabled"],
         "database_enabled": config["workflow"]["database"]["enabled"],
         "design_enabled": config["workflow"]["design"]["enabled"],
